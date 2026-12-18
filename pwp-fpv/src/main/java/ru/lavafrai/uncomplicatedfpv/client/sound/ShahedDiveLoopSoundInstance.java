@@ -26,6 +26,7 @@ public final class ShahedDiveLoopSoundInstance extends AbstractTickableSoundInst
     private float targetPitch;
     private static final int MAX_FADE_TICKS = 50;
     private static final long TIMEOUT_TICKS = 15L;
+    private static final float VOLUME_SCALE = 4.0F;
     private static final double MIN_ATTEN_DISTANCE = 75.0;
     private static final double MAX_ATTEN_DISTANCE = 350.0;
     private static final double ATTEN_RANGE = 275.0;
@@ -101,7 +102,10 @@ public final class ShahedDiveLoopSoundInstance extends AbstractTickableSoundInst
             }
 
             float distanceFactor = var12;
-            float desiredVolume = this.targetVolume * ((float) this.fadeTicks / 50) * distanceFactor;
+            // PWP: громкость звука зажимается движком в 0..1, а здесь шкала до 8 — вблизи (до ~75 блоков) всегда был
+            // потолок, рывок в пике не слышен. Шкала /4: крейсер вблизи = 1, пике и скорость слышны издалека.
+            float desiredVolume = Mth.clamp(
+                    this.targetVolume / VOLUME_SCALE * ((float) this.fadeTicks / 50) * distanceFactor, 0.0F, 1.0F);
             this.volume = Mth.lerp(0.25F, this.volume, desiredVolume);
             this.pitch = Mth.lerp(0.25F, this.pitch, this.targetPitch);
             if (this.volume <= 5.0E-4F && this.dying) {

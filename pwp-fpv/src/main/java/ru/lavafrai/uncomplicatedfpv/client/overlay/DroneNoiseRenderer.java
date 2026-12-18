@@ -47,7 +47,19 @@ public final class DroneNoiseRenderer {
             int screenHeight,
             float intensity,
             float blackoutIntensity) {
+        render(graphics, screenWidth, screenHeight, intensity, blackoutIntensity, 1.0F);
+    }
+
+    /** То же с общим множителем прозрачности ({@code alphaScale} 0..1) — для угасания снега после обрыва. */
+    public void render(
+            @NotNull GuiGraphics graphics,
+            int screenWidth,
+            int screenHeight,
+            float intensity,
+            float blackoutIntensity,
+            float alphaScale) {
         if (intensity <= 0.0F && blackoutIntensity <= 0.0F) return;
+        if (alphaScale <= 0.0F) return;
         long gameTime = Minecraft.getInstance().level != null
                 ? Minecraft.getInstance().level.getGameTime()
                 : 0L;
@@ -61,7 +73,8 @@ public final class DroneNoiseRenderer {
         int scaledTile = Math.max(16, (int) (tile / scale));
         int tickOffset = (int) (gameTime * changeSpeed + animationSpeed) % scaledTile;
         float alpha =
-                Mth.clamp(0.12F + intensity * 0.34F + Mth.clamp(blackoutIntensity, 0.0F, 1.0F) * 0.68F, 0.0F, 0.995F);
+                Mth.clamp(0.12F + intensity * 0.34F + Mth.clamp(blackoutIntensity, 0.0F, 1.0F) * 0.68F, 0.0F, 0.995F)
+                        * Mth.clamp(alphaScale, 0.0F, 1.0F);
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();

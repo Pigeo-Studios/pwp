@@ -555,7 +555,8 @@ public final class RadioScreen extends Screen {
 
         String var8 = var10001.getValue();
         int dz = this.parseCoordinate(var8) - this.droneZ;
-        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+        // PWP: в double — в int квадраты переполнялись (цель за ~46 тыс. блоков → NaN, проверка дальности проходила)
+        return Math.sqrt((double) dx * dx + (double) dy * dy + (double) dz * dz);
     }
 
     private final double calculateETA() {

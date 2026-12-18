@@ -12,9 +12,11 @@ public final class MavicDroneNoDropEntity extends AddonDroneEntity {
     @NotNull
     public static final MavicDroneNoDropEntity.Companion Companion = new MavicDroneNoDropEntity.Companion();
 
-    private static final double MAVIC_FAILSAFE_GRAVITY = 0.055;
-    private static final double MAVIC_FAILSAFE_AIR_DRAG = 0.985;
-    private static final double MAVIC_MAX_FAILSAFE_FALL_SPEED = 1.25;
+    // PWP: без связи Mavic не падает камнем (было до 25 м/с), а как DJI в failsafe — гасит снос и садится сам
+    // ~3 м/с. Сел — лежит на месте обрыва: оператор может дойти и забрать, враг — подобрать.
+    private static final double MAVIC_FAILSAFE_GRAVITY = 0.02;
+    private static final double MAVIC_FAILSAFE_AIR_DRAG = 0.92;
+    private static final double MAVIC_MAX_FAILSAFE_FALL_SPEED = 0.15;
 
     public MavicDroneNoDropEntity(@NotNull EntityType<? extends DroneEntity> type, @NotNull Level level) {
         super(type, level);
@@ -57,7 +59,7 @@ public final class MavicDroneNoDropEntity extends AddonDroneEntity {
         }
 
         if (!this.level().isClientSide && this.isSignalLost()) {
-            this.applySignalLostFall(0.055, 0.985, 1.25);
+            this.applySignalLostFall(MAVIC_FAILSAFE_GRAVITY, MAVIC_FAILSAFE_AIR_DRAG, MAVIC_MAX_FAILSAFE_FALL_SPEED);
         }
     }
 

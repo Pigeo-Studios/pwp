@@ -35,6 +35,7 @@ public final class DroneHudOverlay implements IGuiOverlay {
                 }
 
                 DroneCameraFrameRenderer.INSTANCE.render(graphics, screenWidth, screenHeight);
+                FeedLossEffect.capture(graphics, context.getDrone());
             }
         }
     }

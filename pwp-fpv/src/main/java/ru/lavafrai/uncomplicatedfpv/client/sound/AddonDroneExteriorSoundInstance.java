@@ -35,6 +35,8 @@ public final class AddonDroneExteriorSoundInstance extends AbstractTickableSound
     private static final double MIN_ATTEN_DISTANCE = 3.0;
     private static final double MAX_ATTEN_DISTANCE = 48.0;
     private static final double ATTEN_RANGE = 45.0;
+    private static final double NEAR_DISTANCE = 4.0;
+    private static final double AUDIBLE_DISTANCE = 112.0;
 
     public AddonDroneExteriorSoundInstance(@NotNull AddonDroneEntity drone) {
         super(ModSounds.FPV_DRONE_ENGINE.get(), SoundSource.PLAYERS, RandomSource.create());
@@ -101,7 +103,7 @@ public final class AddonDroneExteriorSoundInstance extends AbstractTickableSound
             if (mc.cameraEntity != null) {
                 Entity it = mc.cameraEntity;
                 double distance = Math.sqrt(it.distanceToSqr(new Vec3(this.x, this.y, this.z)));
-                var10000 = distance <= 3.0 ? 1.0F : (distance >= 48.0 ? 0.0F : (float) (1.0 - (distance - 3.0) / 45.0));
+                var10000 = distanceFactor(distance);
             } else {
                 var10000 = 1.0F;
             }
@@ -116,6 +118,19 @@ public final class AddonDroneExteriorSoundInstance extends AbstractTickableSound
         } else {
             this.stop();
         }
+    }
+
+    /**
+     * PWP: громкость по расстоянию. Было линейно до нуля к 48 блокам — дрон подкрадывался беззвучно. Теперь как
+     * у настоящего квадрокоптера: громко рядом, дальше быстро тише, но тонкий писк слышен ещё за ~100 блоков
+     * (успеть услышать FPV до того, как он прилетит).
+     */
+    static float distanceFactor(double distance) {
+        if (distance <= NEAR_DISTANCE) return 1.0F;
+        if (distance >= AUDIBLE_DISTANCE) return 0.0F;
+        double near = 1.0 / (1.0 + Math.pow((distance - NEAR_DISTANCE) / 18.0, 1.6));
+        double edge = 1.0 - Math.pow(distance / AUDIBLE_DISTANCE, 4.0);
+        return (float) Mth.clamp(near * edge, 0.0, 1.0);
     }
 
     /**

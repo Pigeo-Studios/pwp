@@ -348,7 +348,8 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
             this.explode();
         }
 
-        if (this.isInWater() && !this.level().isClientSide) {
+        // PWP: только в полёте — раньше Шахед, поставленный в воду, взрывался через тик без пульта и запуска
+        if (this.isLaunched() && this.isInWater() && !this.level().isClientSide) {
             this.explode();
         }
 
@@ -490,7 +491,9 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
                     Vec3 particlePos = this.position()
                             .add(Vec3.directionFromRotation(this.getXRot(), this.getYRot())
                                     .scale(-2.0));
-                    serverLevel.sendParticles(
+                    // PWP: след виден издалека (force), как выхлоп мотора; раньше — только в 32 блоках
+                    ParticleTool.sendParticle(
+                            serverLevel,
                             ParticleTypes.CAMPFIRE_COSY_SMOKE,
                             particlePos.x,
                             particlePos.y,
@@ -499,15 +502,26 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
                             0.1,
                             0.1,
                             0.1,
-                            0.001);
+                            0.001,
+                            true);
                 }
 
                 if (this.launchTicks % 5 == 0) {
                     Vec3 particlePos = this.position()
                             .add(Vec3.directionFromRotation(this.getXRot(), this.getYRot())
                                     .scale(-2.5));
-                    serverLevel.sendParticles(
-                            ParticleTypes.CLOUD, particlePos.x, particlePos.y, particlePos.z, 1, 0.2, 0.2, 0.2, 0.005);
+                    ParticleTool.sendParticle(
+                            serverLevel,
+                            ParticleTypes.CLOUD,
+                            particlePos.x,
+                            particlePos.y,
+                            particlePos.z,
+                            1,
+                            0.2,
+                            0.2,
+                            0.2,
+                            0.005,
+                            true);
                 }
             }
         }
@@ -587,7 +601,9 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
                 float radiusx = (float) var7.get().doubleValue();
                 Builder var8 = new Builder(this);
                 RegistryAccess var9 = this.level().registryAccess();
-                var8.damageSource(ModDamageTypes.causeCustomExplosionDamage(var9, this, null))
+                // PWP: убийство засчитывается тому, кто поставил Шахед (раньше — никому, тимкилл не виден)
+                Entity attacker = this.ownerUUID != null ? serverLevel.getPlayerByUUID(this.ownerUUID) : null;
+                var8.damageSource(ModDamageTypes.causeCustomExplosionDamage(var9, this, attacker))
                         .damage(damage)
                         .radius(radiusx)
                         .withParticleType(ParticleType.GIANT)
@@ -617,9 +633,10 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
                         var10000,
                         var10001,
                         var10002,
-                        512.0,
+                        350.0, // PWP: как слышимость мотора; дальше пакет лишь выдавал точку пуска (≈ оператора)
                         var10004,
                         new StartShahedSoundPacket(var10007, this.getId(), this.getX(), this.getY(), this.getZ()));
+                boosterBurst((ServerLevel) this.level());
             }
 
             RandomSource random = this.level().random;
@@ -631,6 +648,38 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
             this.setDeltaMovement(
                     Vec3.directionFromRotation(0.0F, this.getYRot()).scale(0.1));
         }
+    }
+
+    /**
+     * PWP: старт со стартовым ускорителем (как у настоящего Шахеда) — вспышка, клуб дыма и рёв ракетного
+     * ускорителя. Раньше Шахед трогался беззвучно и без следа.
+     */
+    private void boosterBurst(ServerLevel level) {
+        Vec3 back = this.position()
+                .add(Vec3.directionFromRotation(this.getXRot(), this.getYRot()).scale(-1.8));
+        ParticleTool.sendParticle(level, ParticleTypes.FLAME, back.x, back.y, back.z, 14, 0.25, 0.2, 0.25, 0.06, true);
+        ParticleTool.sendParticle(
+                level, ParticleTypes.LARGE_SMOKE, back.x, back.y, back.z, 18, 0.5, 0.3, 0.5, 0.04, true);
+        ParticleTool.sendParticle(
+                level, ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, back.x, back.y, back.z, 6, 0.6, 0.2, 0.6, 0.01, true);
+        level.playSound(
+                null,
+                back.x,
+                back.y,
+                back.z,
+                net.minecraft.sounds.SoundEvents.FIREWORK_ROCKET_LAUNCH,
+                net.minecraft.sounds.SoundSource.HOSTILE,
+                6.0F,
+                0.55F);
+        level.playSound(
+                null,
+                back.x,
+                back.y,
+                back.z,
+                net.minecraft.sounds.SoundEvents.FIRECHARGE_USE,
+                net.minecraft.sounds.SoundSource.HOSTILE,
+                3.0F,
+                0.6F);
     }
 
     @Override

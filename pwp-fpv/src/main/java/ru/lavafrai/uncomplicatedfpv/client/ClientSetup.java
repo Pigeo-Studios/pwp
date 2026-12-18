@@ -12,6 +12,7 @@ import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
 import org.jetbrains.annotations.NotNull;
 import ru.lavafrai.uncomplicatedfpv.client.overlay.DroneDigitalNoiseRenderer;
 import ru.lavafrai.uncomplicatedfpv.client.overlay.DroneHudOverlay;
+import ru.lavafrai.uncomplicatedfpv.client.overlay.FeedLossEffect;
 import ru.lavafrai.uncomplicatedfpv.client.overlay.MavicHudOverlay;
 import ru.lavafrai.uncomplicatedfpv.client.renderer.AddonDroneRenderer;
 import ru.lavafrai.uncomplicatedfpv.client.renderer.RebMiniRenderer;
@@ -44,6 +45,8 @@ public final class ClientSetup {
     public static final void registerGuiOverlays(@NotNull RegisterGuiOverlaysEvent event) {
         event.registerAboveAll("uncomplicatedfpv_drone_hud", new DroneHudOverlay());
         event.registerAboveAll("uncomplicatedfpv_mavic_hud", new MavicHudOverlay());
+        // после OSD: обрыв картинки рисуется поверх всего (PWP)
+        event.registerAboveAll("uncomplicatedfpv_feed_loss", FeedLossEffect.INSTANCE);
     }
 
     @SubscribeEvent

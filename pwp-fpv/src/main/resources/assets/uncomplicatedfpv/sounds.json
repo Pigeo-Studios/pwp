@@ -169,5 +169,15 @@
         "name": "uncomplicatedfpv:lowbat_dji"
       }
     ]
+  },
+  "fpv_feed_static": {
+    "subtitle": "subtitles.uncomplicatedfpv.fpv_feed_static",
+    "sounds": [
+      {
+        "attenuation_distance": 8,
+        "stream": false,
+        "name": "uncomplicatedfpv:fpv_static"
+      }
+    ]
   }
 }

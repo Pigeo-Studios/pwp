@@ -87,6 +87,9 @@ public final class LaunchShahedPacket {
         if (player == null || !(player.level() instanceof ServerLevel level)) {
             return;
         }
+        if (!player.isAlive() || player.isSpectator()) {
+            return;
+        }
         if (!(level.getEntity(msg.shahedEntityId) instanceof Shahed136Entity shahed) || shahed.isLaunched()) {
             return;
         }
@@ -116,7 +119,7 @@ public final class LaunchShahedPacket {
                 || msg.speed > maxSpeed + 0.01F
                 || msg.altitude < minAlt - 0.5F
                 || msg.altitude > maxAlt + 0.5F) {
-            LOG.warn(
+            LOG.debug(
                     "Шахед {}: отброшен запуск от {} — скорость {} / высота {} вне конфига",
                     shahed.getId(),
                     player.getGameProfile().getName(),
@@ -137,10 +140,7 @@ public final class LaunchShahedPacket {
         double dz = msg.targetZ - shahed.getZ();
         double maxDist = ServerConfig.SHAHED136_MAX_DISTANCE.get() + 2.0;
         if (dx * dx + dy * dy + dz * dz > maxDist * maxDist) {
-            LOG.warn(
-                    "Шахед {}: отброшен запуск от {} — цель дальше max_distance",
-                    shahed.getId(),
-                    player.getGameProfile().getName());
+            deny(player, "item.uncomplicatedfpv.radio.target_too_far");
             return;
         }
         shahed.setTargetPos(msg.targetX, msg.targetY, msg.targetZ);
@@ -148,6 +148,16 @@ public final class LaunchShahedPacket {
         shahed.setSetAltitude(Mth.clamp(msg.altitude, minAlt, maxAlt));
         shahed.setEvasiveMode(msg.evasiveMode);
         shahed.launch();
+        // PWP: оператор слышит и видит, что команда принята (раньше окно просто закрывалось)
+        player.displayClientMessage(
+                Component.translatable("item.uncomplicatedfpv.radio.launch_confirmed")
+                        .withStyle(ChatFormatting.GREEN),
+                true);
+        player.playNotifySound(
+                net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BIT.get(),
+                net.minecraft.sounds.SoundSource.PLAYERS,
+                0.6F,
+                1.6F);
     }
 
     /** В одной из рук пульт, привязанный к этому Шахеду (UUID в NBT пульта). */

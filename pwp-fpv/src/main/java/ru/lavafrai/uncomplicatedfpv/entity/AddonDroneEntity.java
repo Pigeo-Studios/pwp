@@ -277,6 +277,16 @@ public abstract class AddonDroneEntity extends DroneEntity {
 
     private InteractionResult handleDisassembly(Player player) {
         if (level().isClientSide) return InteractionResult.SUCCESS;
+        // PWP: дрон, которым сейчас управляет другой (монитор привязан), не разобрать — раньше любой прохожий
+        // Shift+ПКМ уносил чужой дрон в инвентарь прямо из-под оператора.
+        String controller = entityData.get(DroneEntity.CONTROLLER);
+        if (isPlayerId(controller) && !player.getStringUUID().equals(controller)) {
+            player.displayClientMessage(
+                    Component.translatable("tips.uncomplicatedfpv.drone.controlled_by_other")
+                            .withStyle(ChatFormatting.RED),
+                    true);
+            return InteractionResult.FAIL;
+        }
         if (player instanceof ServerPlayer sp && sp.getStringUUID().equals(entityData.get(DroneEntity.CONTROLLER))) {
             endRemoteControl(sp);
         }
@@ -747,7 +757,10 @@ public abstract class AddonDroneEntity extends DroneEntity {
             if (controlled != null && controlled.isRemoved()) controlled = null;
             if (controlled != null) {
                 InteriorSound sound = INTERIOR.get(controlled);
-                if (sound == null || sound.terminated) {
+                // PWP: звук мог погаснуть без tick() (перезагрузка звука F3+T, лимит каналов) — тогда «terminated» не
+                // ставится и мотор изнутри молчал до следующего подключения.
+                if (sound == null || sound.terminated || !mc.getSoundManager().isActive(sound)) {
+                    if (sound != null) sound.shouldStop = true;
                     sound = new InteriorSound(controlled);
                     INTERIOR.put(controlled, sound);
                     mc.getSoundManager().play(sound);
@@ -765,17 +778,11 @@ public abstract class AddonDroneEntity extends DroneEntity {
             ALERTS.keySet().removeIf(d -> current == null || d != current || d.isRemoved());
         }
 
+        /** Дрон под управлением — из кэша OSD (поиск сущности по UUID только при смене дрона, не каждый тик). */
         @Nullable
         private static AddonDroneEntity controlledDrone(Minecraft mc) {
-            if (mc.player == null) return null;
-            ItemStack stack = mc.player.getMainHandItem();
-            if (!stack.is(com.atsuishio.superbwarfare.init.ModItems.MONITOR.get())) return null;
-            CompoundTag tag = stack.getTag();
-            if (tag == null || !tag.getBoolean("Linked") || !tag.getBoolean("Using")) return null;
-            return EntityFindUtil.findDrone(mc.player.level(), tag.getString("LinkedDrone"))
-                            instanceof AddonDroneEntity d
-                    ? d
-                    : null;
+            var context = ru.lavafrai.uncomplicatedfpv.client.overlay.DroneOverlayContext.Companion.current(mc);
+            return context != null ? context.getDrone() : null;
         }
 
         static boolean isControlling(@Nullable LocalPlayer listener, AddonDroneEntity drone) {

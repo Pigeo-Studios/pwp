@@ -21,6 +21,9 @@ public final class DroneHudVisibility {
     @NotNull
     private static final ResourceLocation MAVIC_HUD = UncomplicatedFpv.Companion.id("uncomplicatedfpv_mavic_hud");
 
+    @NotNull
+    private static final ResourceLocation FEED_LOSS = UncomplicatedFpv.Companion.id("uncomplicatedfpv_feed_loss");
+
     private static long lastHideGuiToggleTick = Long.MIN_VALUE;
     private static boolean f1HandledUntilRelease;
     private static boolean droneHudOnly;
@@ -110,6 +113,6 @@ public final class DroneHudVisibility {
     }
 
     private final boolean isAddonDroneOverlay(ResourceLocation id) {
-        return Objects.equals(id, DRONE_HUD) || Objects.equals(id, MAVIC_HUD);
+        return Objects.equals(id, DRONE_HUD) || Objects.equals(id, MAVIC_HUD) || Objects.equals(id, FEED_LOSS);
     }
 }

@@ -4,7 +4,7 @@
 Общие правила (сборка, конвенции кода, «не трогать», graphify) — в корневом `AGENTS.md`; этот файл — точки
 входа области. Нашёл новую точку входа — допиши сюда коротко; устаревшее удаляй.
 
-- Логистика — `LogisticsService` + `TruckSupply`: бак грузовика (`VEHICLE_BUILD` + `VEHICLE_MATS` ≤ `VEHICLE_MAX_MATS`), выгрузка/загрузка — пункты меню техники J; радио ставят у своего грузовика, не в мейне и не ближе 30 блоков к своему и только с бойцами отряда рядом (`FobPlacement`, `matesNeeded`); выгружают и у недостроенного ФОБа, забирают — только с достроенного (`VehicleActions.logistics(…, fobBuilt, …)`). Ящик (`SupplyCrateEntity`) — только сброс командира.
+- Логистика — `LogisticsService` + `TruckSupply`: бак грузовика (`VEHICLE_BUILD` + `VEHICLE_MATS` ≤ `VEHICLE_MAX_MATS`), выгрузка/загрузка — пункты меню техники J; радио ставят у своего грузовика, не в мейне и не ближе 30 блоков к своему и только с бойцами отряда рядом (`FobPlacement`, `matesNeeded`); выгружают и у недостроенного ФОБа, забирают — только с достроенного (`VehicleActions.logistics(…, fobBuilt, …)`). «Выгрузить всё» — сначала стройка, при полном пуле ФОБа — патроны (`TruckSupply.unloadAllBuild`). Ящик (`SupplyCrateEntity`) — только сброс командира.
 - БК техники — слоты пула `vehicles.toml` (правило и таблица — `docs/VEHICLE_AMMO.md`). Патроны по типу (`@RifleAmmo`,
   `@HeavyAmmo` …) — одна `superbwarfare:ammo_box` на тип с запасом в NBT (`tag = { HeavyAmmo = N }`), не стопки
   `rifle_ammo`/`heavy_ammo` (1 патрон = 1 предмет, 64 в слоте — машине не хватало лент); снаряды и ракеты — стопками.
@@ -18,12 +18,15 @@
   `SbwVehicleWreckMixin` (обновил SBW — проверь, что подбитая машина ничего не роняет). Остов площадку не занимает
   (`VehiclePadService.blocksPad`; перед выставлением его убирает `clearWrecks`) и сам убирается через минуту
   (`VehicleLossEvents.WRECK_REMOVE_TICKS`, `removeQuietly`). Станция чинит/пополняет машину раз за шаг, не по членам экипажа.
+- Брошенная техника — `VehicleAbandonService` (правило `VehicleAbandon`): без экипажа и игроков рядом, вне мейна и не у
+  своей площадки (`PAD_RADIUS`, и для выгруженного чанка) — в пул через `vehicleAbandonMinutes`; сообщения — `PacketHandler.tellTeam`.
 - Убрать машину без последствий боя (админ, возврат брошенной) — `VehicleActionService.removeQuietly`: голый `discard()` = `DISCARDED`, снимает тикеты и высыпает груз.
 - Совместимость со SBW 0.8.9.2: vvp — `VvpCompat`, DragonRise — `DamageModifierCompatMixin`; обновляешь SBW, vvp или DragonRise — проверь урон по их машинам.
 - Дроны uncomplicated-fpv — свой модуль `pwp-fpv` (оригинальный jar не ставить: тот же modid, деплой-скрипты его
   убирают). Правила матча — API мода `DroneLinkPolicy` (в PWP — `DroneLinkRules`: деплой, мейн-зона), не миксины на
   мод. Дальность/сигнал — `uncomplicatedfpv-server.toml` (`link_range_blocks` — где связь рвётся в поле), вертикаль —
   `VerticalFlight`, батарея OSD — `BatteryModel` (тесты `gradlew :pwp-fpv:test`); монитор SBW и HUD — `MonitorViewHandler`.
+  Обрыв картинки (гибель дрона/потеря связи: застывший кадр, снег) — `FeedLossEffect` (OSD зовёт `capture` каждый кадр).
   SBW в модуле — через `fg.deobf` из `Pwpfiles/mods` (по SRG-jar не компилируется `super` у переопределений SBW).
 - Камера дрона дальше своих чанков — аддон `sbw_mavic_extender` (переносит центр прогруза клиента на дрон); чанки
   оператора на выходе бережёт `MavicChunkReturnMixin` + `DroneViewChunks` — обновляешь аддон, проверь его методы

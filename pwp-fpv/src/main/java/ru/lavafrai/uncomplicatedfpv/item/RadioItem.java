@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -20,7 +21,6 @@ import net.minecraft.world.item.Item.Properties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ru.lavafrai.uncomplicatedfpv.entity.Shahed136Entity;
@@ -88,7 +88,14 @@ public final class RadioItem extends Item {
                         return var10000;
                     }
 
-                    if (shahed == null) {
+                    if (shahed == null && !shahedSurelyGone(level, tag)) {
+                        // PWP: Шахед просто не прогружен (далеко, перезаход) — привязку не стираем
+                        ((ServerPlayer) player)
+                                .displayClientMessage(
+                                        Component.translatable("item.uncomplicatedfpv.radio.too_far")
+                                                .withStyle(ChatFormatting.RED),
+                                        true);
+                    } else if (shahed == null) {
                         tag.putBoolean("Linked", false);
                         tag.putString("LinkedShahedUUID", "");
                         ((ServerPlayer) player)
@@ -150,17 +157,18 @@ public final class RadioItem extends Item {
             String var10002 = tag.getString("LinkedShahedUUID");
             Shahed136Entity shahed = this.findShahed(level, var10002);
             if (shahed != null) {
-                tag.putFloat("DroneX", (float) shahed.getX());
-                tag.putFloat("DroneY", (float) shahed.getY());
-                tag.putFloat("DroneZ", (float) shahed.getZ());
-                tag.putBoolean("DroneLaunched", shahed.isLaunched());
-                if (shahed.isLaunched()) {
-                    Vec3 targetPos = shahed.getTargetPos();
-                    tag.putFloat("TargetX", (float) targetPos.x);
-                    tag.putFloat("TargetY", (float) targetPos.y);
-                    tag.putFloat("TargetZ", (float) targetPos.z);
+                // PWP (античит): NBT предмета в руке уходит всем, кто видит игрока, при каждом изменении. Раньше сюда
+                // раз в 10 тиков писались цель и позиция летящего Шахеда — враг видел точку удара. Теперь — только
+                // позиция стоящего Шахеда (и только при изменении) и флаг запуска; цель после запуска не пишется.
+                if (!shahed.isLaunched()) {
+                    putIfChanged(tag, "DroneX", (float) shahed.getX());
+                    putIfChanged(tag, "DroneY", (float) shahed.getY());
+                    putIfChanged(tag, "DroneZ", (float) shahed.getZ());
                 }
-            } else {
+                if (tag.getBoolean("DroneLaunched") != shahed.isLaunched()) {
+                    tag.putBoolean("DroneLaunched", shahed.isLaunched());
+                }
+            } else if (shahedSurelyGone(level, tag)) {
                 tag.putBoolean("Linked", false);
                 tag.putString("LinkedShahedUUID", "");
                 Player var10000 = entity instanceof Player ? (Player) entity : null;
@@ -172,6 +180,28 @@ public final class RadioItem extends Item {
                 }
             }
         }
+    }
+
+    private static void putIfChanged(CompoundTag tag, String key, float value) {
+        if (!tag.contains(key) || tag.getFloat(key) != value) tag.putFloat(key, value);
+    }
+
+    /**
+     * Шахеда точно нет (взорвался, подобран), а не просто выгружен: запущенный держит свои чанки сам, стоящий —
+     * нет, тогда смотрим, прогружен ли чанк, где он стоял.
+     */
+    private static boolean shahedSurelyGone(Level level, CompoundTag tag) {
+        if (tag.getBoolean("DroneLaunched")) return true;
+        if (!tag.contains("DroneX")) return true;
+        BlockPos pos = BlockPos.containing(tag.getFloat("DroneX"), tag.getFloat("DroneY"), tag.getFloat("DroneZ"));
+        return level.isLoaded(pos);
+    }
+
+    /** NBT меняется на сервере (флаг запуска) — рука не должна «передёргиваться» от этого. */
+    @Override
+    public boolean shouldCauseReequipAnimation(
+            @NotNull ItemStack oldStack, @NotNull ItemStack newStack, boolean slotChanged) {
+        return slotChanged || !ItemStack.isSameItem(oldStack, newStack);
     }
 
     @Override
@@ -190,40 +220,31 @@ public final class RadioItem extends Item {
                                     .withStyle(ChatFormatting.GREEN)
                             : Component.translatable("item.uncomplicatedfpv.radio.tooltip.status.waiting")
                                     .withStyle(ChatFormatting.YELLOW));
-            float droneX = tag.getFloat("DroneX");
-            float droneY = tag.getFloat("DroneY");
-            float droneZ = tag.getFloat("DroneZ");
-            Collection targetX = tooltip;
-            Object[] targetY = new Object[1];
-            Object[] targetZ = new Object[] {(int) droneX, (int) droneY, (int) droneZ};
-            targetY[0] = Component.translatable("text.uncomplicatedfpv.coordinates", targetZ)
-                    .withStyle(ChatFormatting.WHITE);
-            MutableComponent var20 = Component.translatable("item.uncomplicatedfpv.radio.tooltip.drone", targetY)
-                    .withStyle(ChatFormatting.GRAY);
-            targetX.add(var20);
-            float targetXx = tag.getFloat("TargetX");
-            float targetYx = tag.getFloat("TargetY");
-            float targetZx = tag.getFloat("TargetZ");
-            Collection dx = tooltip;
-            Object[] dy = new Object[1];
-            Object[] dz = new Object[] {(int) targetXx, (int) targetYx, (int) targetZx};
-            dy[0] = Component.translatable("text.uncomplicatedfpv.coordinates", dz)
-                    .withStyle(ChatFormatting.RED);
-            MutableComponent var24 = Component.translatable("item.uncomplicatedfpv.radio.tooltip.target_position", dy)
-                    .withStyle(ChatFormatting.GRAY);
-            dx.add(var24);
-            if (launched) {
-                float dxx = targetXx - droneX;
-                float dyx = targetYx - droneY;
-                float dzx = targetZx - droneZ;
-                Collection var16 = tooltip;
-                Object[] var17 = new Object[1];
-                Object[] var18 = new Object[] {(int) Math.sqrt(dxx * dxx + dyx * dyx + dzx * dzx)};
-                var17[0] = Component.translatable("text.uncomplicatedfpv.value", var18)
-                        .withStyle(ChatFormatting.AQUA);
-                MutableComponent var27 = Component.translatable("item.uncomplicatedfpv.radio.tooltip.distance", var17)
+            // PWP: после запуска цель и позиция в пульт не пишутся (см. inventoryTick) — показываем только до запуска
+            if (!launched) {
+                float droneX = tag.getFloat("DroneX");
+                float droneY = tag.getFloat("DroneY");
+                float droneZ = tag.getFloat("DroneZ");
+                Collection targetX = tooltip;
+                Object[] targetY = new Object[1];
+                Object[] targetZ = new Object[] {(int) droneX, (int) droneY, (int) droneZ};
+                targetY[0] = Component.translatable("text.uncomplicatedfpv.coordinates", targetZ)
+                        .withStyle(ChatFormatting.WHITE);
+                MutableComponent var20 = Component.translatable("item.uncomplicatedfpv.radio.tooltip.drone", targetY)
                         .withStyle(ChatFormatting.GRAY);
-                var16.add(var27);
+                targetX.add(var20);
+                float targetXx = tag.getFloat("TargetX");
+                float targetYx = tag.getFloat("TargetY");
+                float targetZx = tag.getFloat("TargetZ");
+                Collection dx = tooltip;
+                Object[] dy = new Object[1];
+                Object[] dz = new Object[] {(int) targetXx, (int) targetYx, (int) targetZx};
+                dy[0] = Component.translatable("text.uncomplicatedfpv.coordinates", dz)
+                        .withStyle(ChatFormatting.RED);
+                MutableComponent var24 = Component.translatable(
+                                "item.uncomplicatedfpv.radio.tooltip.target_position", dy)
+                        .withStyle(ChatFormatting.GRAY);
+                dx.add(var24);
             }
         } else {
             tooltip.add(Component.translatable("item.uncomplicatedfpv.radio.tooltip.not_linked")
@@ -268,6 +289,13 @@ public final class RadioItem extends Item {
                     player.displayClientMessage(
                             Component.translatable("item.uncomplicatedfpv.radio.unlinked")
                                     .withStyle(ChatFormatting.YELLOW),
+                            true);
+                } else if (shahed.getOwnerUUID() != null
+                        && !shahed.getOwnerUUID().equals(player.getUUID())) {
+                    // PWP: к чужому Шахеду пульт не привязать (иначе чужой пульт видел его позицию)
+                    player.displayClientMessage(
+                            Component.translatable("item.uncomplicatedfpv.radio.not_owner")
+                                    .withStyle(ChatFormatting.RED),
                             true);
                 } else {
                     tag.putBoolean("Linked", true);

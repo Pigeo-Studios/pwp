@@ -32,6 +32,7 @@ public final class MavicHudOverlay implements IGuiOverlay {
                         screenHeight,
                         context.getNoiseIntensity(),
                         context.getSignalBlackoutIntensity());
+                FeedLossEffect.capture(graphics, drone);
             }
         }
     }

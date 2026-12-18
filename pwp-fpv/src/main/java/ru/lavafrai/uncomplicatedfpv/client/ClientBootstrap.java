@@ -7,6 +7,7 @@ import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import org.jetbrains.annotations.NotNull;
 import ru.lavafrai.uncomplicatedfpv.client.overlay.DroneHudVisibility;
+import ru.lavafrai.uncomplicatedfpv.client.overlay.FeedLossEffect;
 import ru.lavafrai.uncomplicatedfpv.client.overlay.RebSignalVisualization;
 import ru.lavafrai.uncomplicatedfpv.client.sound.AddonDroneExteriorSoundHandler;
 import ru.lavafrai.uncomplicatedfpv.client.sound.ShahedSoundHandler;
@@ -32,6 +33,7 @@ public final class ClientBootstrap {
         MinecraftForge.EVENT_BUS.addListener(AddonDroneExteriorSoundHandler::onClientTick);
         MinecraftForge.EVENT_BUS.addListener(ShahedSoundHandler::onClientTick);
         MinecraftForge.EVENT_BUS.addListener(DroneEffects::onClientTick);
+        MinecraftForge.EVENT_BUS.addListener(FeedLossEffect::onClientTick);
         MinecraftForge.EVENT_BUS.addListener(MonitorViewHandler::onOverlayPre);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, MonitorViewHandler::onGuiPreRestore);
         MinecraftForge.EVENT_BUS.addListener(

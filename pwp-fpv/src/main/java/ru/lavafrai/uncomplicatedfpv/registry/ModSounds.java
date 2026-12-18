@@ -67,6 +67,10 @@ public final class ModSounds {
     @NotNull
     public static final RegistryObject<SoundEvent> MAVIC_LOW_BATTERY;
 
+    /** PWP: шипение «снега» в очках FPV при обрыве картинки (сгенерировано ffmpeg, свой файл). */
+    @NotNull
+    public static final RegistryObject<SoundEvent> FPV_FEED_STATIC;
+
     private ModSounds() {}
 
     public static final void register(@NotNull IEventBus eventBus) {
@@ -172,5 +176,8 @@ public final class ModSounds {
         MAVIC_LOW_BATTERY = SOUNDS.register(
                 "mavic_low_battery",
                 () -> SoundEvent.createFixedRangeEvent(UncomplicatedFpv.Companion.id("mavic_low_battery"), 8.0F));
+        FPV_FEED_STATIC = SOUNDS.register(
+                "fpv_feed_static",
+                () -> SoundEvent.createFixedRangeEvent(UncomplicatedFpv.Companion.id("fpv_feed_static"), 8.0F));
     }
 }
