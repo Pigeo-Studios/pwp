@@ -636,15 +636,32 @@ public abstract class AddonDroneEntity extends DroneEntity {
     @Override
     public void travel() {
         super.travel();
+        // SBW вычитает гравитацию (0,06 б/т) ПОСЛЕ travel, прямо перед move. Раньше VerticalFlight считал скорость без
+        // неё: с земли Mavic (разгон 0,03 б/т) не отрывался вовсе, FPV (0,06) — впритык. Считаем чистую скорость
+        // (после гравитации) и возвращаем её с прибавкой гравитации.
+        double gravity = vehicleGravity();
+        Vec3 motion = getDeltaMovement();
         if (isSignalLost() || !ServerConfig.boolOr(ServerConfig.SMOOTH_VERTICAL_FLIGHT, true)) {
-            lastVerticalSpeed = getDeltaMovement().y;
+            lastVerticalSpeed = motion.y - gravity;
             return;
         }
-        Vec3 motion = getDeltaMovement();
-        double vy = VerticalFlight.next(
-                lastVerticalSpeed, motion.y, heightAboveGround(flightTuning().groundEffectHeight()), flightTuning());
-        setDeltaMovement(motion.x, vy, motion.z);
-        lastVerticalSpeed = vy;
+        double net = VerticalFlight.next(
+                lastVerticalSpeed,
+                motion.y - gravity,
+                heightAboveGround(flightTuning().groundEffectHeight()),
+                flightTuning());
+        setDeltaMovement(motion.x, net + gravity, motion.z);
+        lastVerticalSpeed = net;
+    }
+
+    /** Гравитация SBW для этой машины (из данных техники, по умолчанию 0,06 б/т). */
+    private double vehicleGravity() {
+        try {
+            return computed().getGravity();
+        } catch (RuntimeException e) {
+            LOG.debug("Дрон {}: нет данных техники SBW, гравитация по умолчанию", getStringUUID(), e);
+            return 0.06;
+        }
     }
 
     @Override
