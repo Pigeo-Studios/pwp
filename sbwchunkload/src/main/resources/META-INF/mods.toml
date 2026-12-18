@@ -4,7 +4,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="sbwchunkload"
-version="2.4.1"
+version="2.4.2"
 displayName="[SBW] Projectile Chunk Loading"
 credits="PWP"
 authors="PWP"

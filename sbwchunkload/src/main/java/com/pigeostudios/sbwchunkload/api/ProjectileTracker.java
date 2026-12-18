@@ -22,6 +22,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.apache.logging.log4j.LogManager;
@@ -108,7 +110,23 @@ public final class ProjectileTracker {
         if (entity == null || profile == null) return;
         if (!(entity.level() instanceof ServerLevel serverLevel)) return;
         if (profile == ProjectileProfile.STATIC) return;
-        if (TRACKED.containsKey(entity.getUUID())) return;
+        MinecraftServer server = serverLevel.getServer();
+        // Тикеты ванили (DistanceManager) не потокобезопасны: вызов публичного
+        // API с чужого потока переносится на серверный поток.
+        if (!server.isSameThread()) {
+            server.execute(() -> register(entity, profile));
+            return;
+        }
+        int tick = server.getTickCount();
+        ProjectileState existing = TRACKED.get(entity.getUUID());
+        if (existing != null) {
+            Entity old = existing.entityRef().get();
+            // Смена измерения: ваниль добавляет копию с тем же UUID в новый мир
+            // ДО удаления старой. Раньше копия молча не трекалась (UUID занят), а
+            // уход старой снимал трек — снаряд за порталом летел без чанков.
+            if (old == entity || (old != null && !old.isRemoved() && old.level() == entity.level())) return;
+            drop(existing, tick, DropCause.REMOVED);
+        }
 
         // Защита от спама: лимит одновременно трекаемых снарядов.
         if (TRACKED.size() >= ChunkLoadingConfig.MAX_TRACKED_PROJECTILES.get()) {
@@ -116,7 +134,6 @@ public final class ProjectileTracker {
             return;
         }
 
-        int tick = serverLevel.getServer().getTickCount();
         ProjectileState state = new ProjectileState(entity, serverLevel, profile, tick);
         if (TRACKED.putIfAbsent(entity.getUUID(), state) != null) return;
         REGISTRATIONS.incrementAndGet();
@@ -128,12 +145,23 @@ public final class ProjectileTracker {
         scheduleNext(state, profile, tick);
     }
 
-    /** Снимает снаряд с трекинга (вызывается и при смерти сущности). */
+    /**
+     * Снимает снаряд с трекинга (вызывается и при смерти сущности). Снимается
+     * только состояние ЭТОЙ сущности: у копии после смены измерения тот же UUID.
+     */
     public static void unregister(Entity entity) {
-        if (entity == null) return;
-        ProjectileState state = TRACKED.remove(entity.getUUID());
-        if (state != null) {
-            releaseCorridor(state, state.level().getServer().getTickCount());
+        if (entity == null || TRACKED.isEmpty()) return;
+        ProjectileState state = TRACKED.get(entity.getUUID());
+        if (state == null) return;
+        Entity owner = state.entityRef().get();
+        if (owner != null && owner != entity) return;
+        MinecraftServer server = state.level().getServer();
+        if (!server.isSameThread()) {
+            server.execute(() -> unregister(entity));
+            return;
+        }
+        if (TRACKED.remove(state.entityUuid(), state)) {
+            releaseCorridor(state, server.getTickCount());
             REMOVALS.incrementAndGet();
         }
     }
@@ -145,7 +173,9 @@ public final class ProjectileTracker {
      * вызывает это событие на сервере для любого addFreshEntity, включая
      * SBW, TaCZ, PointBlank и их аддоны. Клиентская сторона игнорируется.
      */
-    @SubscribeEvent
+    // LOWEST: отменённый чужим слушателем вход сюда не доходит (Forge не
+    // доставляет отменённые события), иначе трек держал бы чанки «призрака».
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
         Level level = event.getLevel();
         if (!(level instanceof ServerLevel)) return;
@@ -201,7 +231,6 @@ public final class ProjectileTracker {
             return;
         }
         releasedWhileDisabled = false;
-        if (TRACKED.isEmpty()) return;
 
         // Обрабатываем ровно один бакет: только те снаряды, которым пора.
         var bucket = WHEEL.bucketFor(tick);
@@ -211,7 +240,10 @@ public final class ProjectileTracker {
             if (TRACKED.get(state.entityUuid()) != state) continue;
 
             Entity entity = state.entityRef().get();
-            if (entity == null || entity.isRemoved() || entity.level().isClientSide) {
+            // !isAddedToWorld — вход отменён слушателем, который сработал после
+            // нашего (тот же приоритет): сущности нет в мире, а скорость у неё
+            // «вечная» — стационарный детект её не снял бы до maxTrackAge.
+            if (entity == null || entity.isRemoved() || !entity.isAddedToWorld() || entity.level().isClientSide) {
                 drop(state, tick, DropCause.REMOVED);
                 continue;
             }
@@ -230,6 +262,19 @@ public final class ProjectileTracker {
             }
             scheduleNext(state, state.profile(), tick);
         }
+    }
+
+    /**
+     * Сервер остановлен: статика не должна держать миры и сущности прошлой
+     * сессии (одиночная игра поднимает сервер заново в том же JVM). Тикеты не
+     * снимаем — их менеджер чанков уже закрыт.
+     */
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        TRACKED.clear();
+        WHEEL.clear();
+        releasedWhileDisabled = false;
+        cleanupCounter = 0;
     }
 
     /**

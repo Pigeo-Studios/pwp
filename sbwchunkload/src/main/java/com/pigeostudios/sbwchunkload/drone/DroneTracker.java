@@ -17,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.apache.logging.log4j.LogManager;
@@ -138,10 +139,13 @@ public final class DroneTracker {
                 return true;
             }
             // Контролируемый дрон трекается всегда; бесхозный на земле или брошенный оператором — только grace.
-            boolean controlled = isControlled(entity);
-            boolean orphan = !controlled && isOrphan(entity);
-            if (!controlled && (entity.onGround() || orphan)) {
-                int grace = entity.onGround() ? GROUND_GRACE_UPDATES : ORPHAN_GRACE_UPDATES;
+            // UUID оператора разбирается один раз за обновление (раньше — дважды: isControlled + isOrphan).
+            UUID controller = controllerId(entity);
+            boolean controlled = isOperatorOnline(entity, controller);
+            boolean orphan = controller != null && !controlled;
+            boolean onGround = entity.onGround();
+            if (!controlled && (onGround || orphan)) {
+                int grace = onGround ? GROUND_GRACE_UPDATES : ORPHAN_GRACE_UPDATES;
                 if (state.groundTicks() >= grace) {
                     release(state, tick);
                     return true;
@@ -162,14 +166,17 @@ public final class DroneTracker {
         if (TRACKED.size() >= limit) return;
         for (Entity entity : ALL_DRONES) {
             if (TRACKED.size() >= limit) return;
-            if (entity.isRemoved()) {
+            // !isAddedToWorld — вход отменён слушателем после нашего: в мир дрон не попал,
+            // Leave для него не придёт — иначе висел бы тут вечно (и каждую секунду в треке).
+            if (entity.isRemoved() || !entity.isAddedToWorld()) {
                 ALL_DRONES.remove(entity);
                 continue;
             }
-            if (entity.level() instanceof ServerLevel level
-                    && (!entity.onGround() || isControlled(entity))
-                    && !isOrphan(entity)
-                    && !TRACKED.containsKey(entity.getId())) {
+            if (TRACKED.containsKey(entity.getId()) || !(entity.level() instanceof ServerLevel level)) continue;
+            UUID controller = controllerId(entity);
+            boolean controlled = isOperatorOnline(entity, controller);
+            boolean orphan = controller != null && !controlled;
+            if ((!entity.onGround() || controlled) && !orphan) {
                 register(entity, level);
             }
         }
@@ -187,21 +194,14 @@ public final class DroneTracker {
         Vec3 target = position.add(direction.scale(lookahead));
 
         long[] corridor = ChunkRasterizer.buildCorridor(position, target, 1);
-        ServerLevel level = state.level();
-        state.setHeld(ChunkTicketManager.of(level).applyCorridor(level, state.held(), corridor, tick));
+        state.setHeld(state.ticketManager().applyCorridor(state.level(), state.held(), corridor, tick));
     }
 
     /** Дрон под управлением: CONTROLLER — игрок, и он в сети и жив (вышедший/мёртвый оператор чанки не держит). */
-    private static boolean isControlled(Entity entity) {
-        UUID id = controllerId(entity);
-        if (id == null || entity.getServer() == null) return false;
-        ServerPlayer operator = entity.getServer().getPlayerList().getPlayer(id);
+    private static boolean isOperatorOnline(Entity entity, UUID controller) {
+        if (controller == null || entity.getServer() == null) return false;
+        ServerPlayer operator = entity.getServer().getPlayerList().getPlayer(controller);
         return operator != null && operator.isAlive();
-    }
-
-    /** CONTROLLER указывает на игрока, но того нет в сети или он мёртв — дрон брошен. */
-    private static boolean isOrphan(Entity entity) {
-        return controllerId(entity) != null && !isControlled(entity);
     }
 
     /** UUID игрока из {@link DroneEntity#CONTROLLER}; {@code null} — «none»/«undefined»/пусто. */
@@ -220,9 +220,16 @@ public final class DroneTracker {
     private static void release(DroneTrackState state, int tick) {
         long[] held = state.held();
         if (held.length > 0) {
-            ChunkTicketManager.of(state.level()).releaseAll(state.level(), held, tick);
+            state.ticketManager().releaseAll(state.level(), held, tick);
         }
         state.setHeld(EMPTY);
+    }
+
+    /** Сервер остановлен: не держать сущности и миры прошлой сессии (одиночная игра — тот же JVM). */
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        TRACKED.clear();
+        ALL_DRONES.clear();
     }
 
     // ===== Статистика =====

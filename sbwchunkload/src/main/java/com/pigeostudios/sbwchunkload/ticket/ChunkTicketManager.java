@@ -166,26 +166,47 @@ public final class ChunkTicketManager {
      * so a smart-skipped chunk can no longer steal another projectile's
      * reference.</p>
      *
-     * @return the new sorted held set
+     * @return the new sorted held set ({@code held} itself when nothing changed —
+     *     the common "just extend" path allocates nothing)
      */
     public synchronized long[] applyCorridor(ServerLevel level, long[] held, long[] corridor, int tick) {
-        long[] out = new long[corridor.length];
+        long[] out = null; // создаётся при первом расхождении с held
         int n = 0;
         int i = 0;
         for (long key : corridor) {
             while (i < held.length && held[i] < key) {
                 release(level, held[i++], tick);
+                if (out == null) out = copyPrefix(held, n, corridor.length);
             }
             boolean wasHeld = i < held.length && held[i] == key;
             if (wasHeld) i++;
             if (wasHeld ? refreshHeld(level, key, tick) : acquire(level, key, tick)) {
-                out[n++] = key;
+                if (out != null) {
+                    out[n] = key;
+                } else if (!wasHeld) {
+                    out = copyPrefix(held, n, corridor.length);
+                    out[n] = key;
+                }
+                n++;
+            } else if (out == null && wasHeld) {
+                // held-чанк выпал; пропущенный (smart/граница/лимит) новый чанк
+                // выход не меняет — массив не нужен
+                out = copyPrefix(held, n, corridor.length);
             }
         }
         while (i < held.length) {
             release(level, held[i++], tick);
+            if (out == null) out = copyPrefix(held, n, corridor.length);
         }
+        if (out == null) return held; // held == corridor, всё только продлено
         return n == out.length ? out : java.util.Arrays.copyOf(out, n);
+    }
+
+    /** Первые {@code n} ключей held (они совпали с коридором) в новый массив под коридор. */
+    private static long[] copyPrefix(long[] held, int n, int capacity) {
+        long[] out = new long[Math.max(capacity, n)];
+        System.arraycopy(held, 0, out, 0, n);
+        return out;
     }
 
     /** Refreshes a chunk the caller holds a reference on; re-acquires if the record vanished. */

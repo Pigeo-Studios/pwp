@@ -21,6 +21,6 @@ public class SBWChunkLoadMod {
     public SBWChunkLoadMod() {
         ModLoadingContext.get()
                 .registerConfig(ModConfig.Type.SERVER, ChunkLoadingConfig.SPEC, "sbwchunkload-server.toml");
-        LOGGER.info("[sbwchunkload] 2.4.1 loaded (server-side; TaCZ/PointBlank optional).");
+        LOGGER.info("[sbwchunkload] 2.4.2 loaded (server-side; TaCZ/PointBlank optional).");
     }
 }

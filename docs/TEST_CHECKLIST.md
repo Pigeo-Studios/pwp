@@ -864,7 +864,7 @@ F6 и «Меню PWP»
 60. [ ] (2-й проход 29.11, не проверено) Лог лобби: штатный конец матча — `stopped normally (exitCode=0)`, без хвоста MATCH_LOG; падение — по-прежнему `process died prematurely`.
 
 ## S. Деплой (3 jar вместо 12)
-- [ ] `tools\pwp-server.ps1 -Build -Server <лобби>,<match_template>`: в `mods/` ровно `pwp-core-2.0.0`, `pwp-game-2.0.0`, `sbwchunkload-2.4.1` + чужие моды; старые `pwp-*.jar` в `mods_backup_<дата>`. То же в клиентском `mods` (Pwpfiles).
+- [ ] `tools\pwp-server.ps1 -Build -Server <лобби>,<match_template>`: в `mods/` ровно `pwp-core-2.0.0`, `pwp-game-2.0.0`, `sbwchunkload-2.4.2` + чужие моды; старые `pwp-*.jar` в `mods_backup_<дата>`. То же в клиентском `mods` (Pwpfiles).
 - [ ] Сервер и клиент стартуют без `NoClassDefFoundError`/«Missing registry entries»/«duplicate mod»; в логе одна строка о моде `pwpcore` и одна `pwpwarfare`.
 - [ ] Старый клиент получает отказ «несовпадение версий канала», не краш (версии каналов — `PROTOCOL_VERSION` в обоих `PacketHandler`).
 - [ ] Старый мир/карта грузится: блоки PWP (спавнеры, хабы, ФОБ) на месте; бинты/аптечки в старых китах выдаются (`pwp_medicine:*`).

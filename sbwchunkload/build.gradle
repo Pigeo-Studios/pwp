@@ -6,7 +6,7 @@ plugins {
 // снятие — EntityLeaveLevelEvent. Нет mixins.json и refmap — меньше конфликтов.
 
 group = 'com.pigeostudios.sbwchunkload'
-version = '2.4.1'
+version = '2.4.2'
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(17)

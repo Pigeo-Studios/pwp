@@ -1,5 +1,6 @@
 package com.pigeostudios.sbwchunkload.drone;
 
+import com.pigeostudios.sbwchunkload.ticket.ChunkTicketManager;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 
@@ -12,6 +13,9 @@ public final class DroneTrackState {
 
     private final int entityId;
     private final ServerLevel level;
+    /** Менеджер тикетов {@link #level} — без синхронизированного поиска на каждое обновление. */
+    private final ChunkTicketManager ticketManager;
+
     private long[] held = new long[0];
     /** Сколько обновлений подряд дрон стоит на земле без управления. */
     private int groundTicks = 0;
@@ -19,6 +23,11 @@ public final class DroneTrackState {
     public DroneTrackState(Entity entity, ServerLevel level) {
         this.entityId = entity.getId();
         this.level = level;
+        this.ticketManager = ChunkTicketManager.of(level);
+    }
+
+    public ChunkTicketManager ticketManager() {
+        return ticketManager;
     }
 
     public int entityId() {
