@@ -1,3 +1,4 @@
+import re
 import asyncio, json, httpx, time, hmac, hashlib, os, aiohttp
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,6 +23,13 @@ import tg_commands
 import reminders
 import logging
 log = logging.getLogger(__name__)
+
+_LOG_ID = re.compile(r"[0-9a-fA-F-]{32,36}|\d{5,}")
+
+
+def _log_path(path):
+    """Путь запроса к core для лога: без query и без id (telegram_id, discord id, uuid игрока — личные данные)."""
+    return _LOG_ID.sub("*", str(path).split("?", 1)[0])
 
 BASE = Path(__file__).parent.resolve()
 CMDS = BASE / config.COMMANDS_DIR
@@ -51,7 +59,7 @@ async def api_get(path):
         r = await _http().get(url, headers=headers)
         return r.json()
     except Exception as e:
-        log.warning("[Discord] GET %s: %s", path, e)
+        log.warning("[Discord] GET %s: %s", _log_path(path), e)
         return None
 
 async def api_get_bytes(path, limit):
@@ -59,17 +67,17 @@ async def api_get_bytes(path, limit):
     try:
         async with _http().stream("GET", f"{API_BASE}{path}", headers=H, timeout=30) as r:
             if r.status_code != 200:
-                log.warning("[Discord] GET %s: HTTP %s", path, r.status_code)
+                log.warning("[Discord] GET %s: HTTP %s", _log_path(path), r.status_code)
                 return None
             buf = bytearray()
             async for chunk in r.aiter_bytes():
                 buf += chunk
                 if len(buf) > limit:
-                    log.warning("[Discord] GET %s: больше %s байт", path, limit)
+                    log.warning("[Discord] GET %s: больше %s байт", _log_path(path), limit)
                     return None
             return bytes(buf)
     except Exception as e:
-        log.warning("[Discord] GET %s: %s", path, e)
+        log.warning("[Discord] GET %s: %s", _log_path(path), e)
         return None
 
 async def api_post(path, body):
@@ -79,7 +87,7 @@ async def api_post(path, body):
         r = await _http().post(url, headers=headers, json=body)
         return r.json()
     except Exception as e:
-        log.warning("[Discord] POST %s: %s", path, e)
+        log.warning("[Discord] POST %s: %s", _log_path(path), e)
         return None
 
 _READY_DONE = False

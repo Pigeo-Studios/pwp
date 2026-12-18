@@ -90,8 +90,9 @@ public class CaseRepository {
 
     public static void saveCase(CaseDefinition cd) throws SQLException {
         Connection conn = DatabaseManager.getConnection();
-        conn.setAutoCommit(false);
+        // setAutoCommit — внутри try: если он бросит, finally всё равно вернёт соединение в пул
         try {
+            conn.setAutoCommit(false);
             String sql = "INSERT INTO case_definitions (case_id, name, description, price_coins, icon_path, enabled) "
                     + "VALUES (?, ?, ?, ?, ?, ?) "
                     + "ON DUPLICATE KEY UPDATE name=VALUES(name), description=VALUES(description), "
@@ -126,11 +127,11 @@ public class CaseRepository {
 
             conn.commit();
         } catch (Exception e) {
-            conn.rollback();
+            // ошибка отката не затирает исходную, а close() ниже вызывается всегда — иначе слот пула терялся
+            DatabaseManager.rollbackQuietly(conn, e);
             throw e;
         } finally {
-            conn.setAutoCommit(true);
-            conn.close();
+            DatabaseManager.closeTx(conn);
         }
     }
 

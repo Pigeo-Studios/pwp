@@ -138,10 +138,16 @@ def start_server(cfg):
     if not cmd:
         print("[SCHEDULER] start_command не задан в config.json — запуск пропущен", file=sys.stderr)
         return
-    print(f"[SCHEDULER] Starting: {cmd}")
+    print(f"[SCHEDULER] Starting: {_cmd_name(cmd)}")
     # своя группа процессов (Linux): зависший запуск снимается целиком, вместе с java
     _start_proc = subprocess.Popen(cmd, shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                    start_new_session=(os.name != "nt"))
+
+
+def _cmd_name(cmd):
+    """Только имя программы: в аргументах команды бывает пароль RCON (mcrcon -p …), а вывод идёт в лог службы."""
+    parts = str(cmd).split()
+    return (parts[0] + " …") if parts else "?"
 
 
 def soft_stop_server(cfg):
@@ -149,7 +155,7 @@ def soft_stop_server(cfg):
     cmd = cfg.get("soft_stop_command")
     if not cmd:
         return False
-    print(f"[SCHEDULER] Soft stop: {cmd}")
+    print(f"[SCHEDULER] Soft stop: {_cmd_name(cmd)}")
     try:
         subprocess.run(cmd, shell=True, timeout=30)
     except Exception as e:
@@ -162,7 +168,7 @@ def stop_server(cfg):
     if not cmd:
         print("[SCHEDULER] stop_command не задан в config.json — остановка пропущена", file=sys.stderr)
         return
-    print(f"[SCHEDULER] Stopping: {cmd}")
+    print(f"[SCHEDULER] Stopping: {_cmd_name(cmd)}")
     try:
         subprocess.run(cmd, shell=True, timeout=10)
     except Exception as e:

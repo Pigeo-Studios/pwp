@@ -3,8 +3,10 @@
 широковещательные пакеты, статики без очистки. Только stdlib.
 
   py -3 tools/check_leaks.py                    все проверки
-  py -3 tools/check_leaks.py --only secrets     одна проверка (secrets, log-secrets, files-stream, broadcast, static-cleanup)
-  py -3 tools/check_leaks.py --update-allow     дописать новые широковещательные места в tools/netleak_allow.txt
+  py -3 tools/check_leaks.py --only secrets     одна проверка (secrets, log-secrets, files-stream, broadcast, synced,
+                                                static-cleanup, tx-close, executor-daemon)
+  py -3 tools/check_leaks.py --update-allow     дописать новые широковещательные места и синхронизируемые поля
+                                                в tools/netleak_allow.txt (с причиной «ПРОВЕРИТЬ»)
 
 Значения найденных секретов НЕ печатаются — только «файл:строка: тип». Код выхода 1 при ошибках.
 """
@@ -252,19 +254,76 @@ def load_allow() -> dict:
     return allow
 
 
+def append_allow(new):
+    with ALLOW_FILE.open("a", encoding="utf-8", newline="\n") as f:
+        for rel, dist in new:
+            f.write(f"{rel}  {dist}  # ПРОВЕРИТЬ\n")
+    print(f"Дописано в {ALLOW_FILE.relative_to(ROOT)}: {len(new)} (причина «ПРОВЕРИТЬ»)")
+
+
 def check_broadcast(update=False):
     found = broadcast_sites()
     allow = load_allow()
     new = sorted(k for k in found if k not in allow)
-    if update and new:
-        with ALLOW_FILE.open("a", encoding="utf-8", newline="\n") as f:
-            for rel, dist in new:
-                f.write(f"{rel}  {dist}  # ПРОВЕРИТЬ\n")
-        print(f"Дописано в {ALLOW_FILE.relative_to(ROOT)}: {len(new)} (причина «ПРОВЕРИТЬ»)")
+    if update:
+        if new:
+            append_allow(new)
         return
     for rel, dist in new:
         err("broadcast", f"{rel}: новый широковещательный пакет {dist} — проверь, что в нём нет данных чужой команды, "
             f"и добавь в tools/netleak_allow.txt с причиной")
+
+
+# ------------------------------------------------------------------ 4б. synced (метаданные сущностей, тег блока)
+# Поле SynchedEntityData ванильный трекинг шлёт ВСЕМ, кто видит сущность, а getUpdateTag — всем, кто прогрузил чанк,
+# мимо TeamVisibility. Так враг узнавал точку оператора дрона, цель Шахеда, запасы ФОБа. Каждое такое поле — в белом
+# списке tools/netleak_allow.txt с причиной, почему его можно знать врагу (видно глазом, нужно клиенту для рисования).
+
+DEFINE_ID = re.compile(r"SynchedEntityData\.defineId\(")
+SAME_LINE_NAME = re.compile(r"\b([A-Z][A-Z0-9_]*)\s*=\s*SynchedEntityData\.defineId")
+PREV_LINE_NAME = re.compile(r"\b([A-Z][A-Z0-9_]*)\s*=\s*$")
+NEXT_LINE_NAME = re.compile(r"^\s*([A-Z][A-Z0-9_]*)\s*=\s*var\d+\s*;")
+UPDATE_TAG = re.compile(r"\bCompoundTag\s+getUpdateTag\s*\(")
+
+
+def synced_sites() -> set:
+    found = set()
+    for rel in tracked():
+        if not rel.endswith(".java") or not rel.startswith(BROADCAST_DIRS) or is_test(rel):
+            continue
+        lines = read_lines(rel)
+        if lines is None:
+            continue
+        for i, line in enumerate(lines):
+            if line.lstrip().startswith(("//", "*")):
+                continue
+            if UPDATE_TAG.search(line):
+                found.add((rel, "getUpdateTag"))
+            if not DEFINE_ID.search(line):
+                continue
+            m = SAME_LINE_NAME.search(line)
+            if not m and i > 0:
+                m = PREV_LINE_NAME.search(lines[i - 1])
+            if not m and i + 1 < len(lines):
+                m = NEXT_LINE_NAME.search(lines[i + 1])
+            found.add((rel, "synced:" + (m.group(1) if m else f"строка{i + 1}")))
+    return found
+
+
+def check_synced(update=False):
+    found = synced_sites()
+    allow = load_allow()
+    new = sorted(k for k in found if k not in allow)
+    if update:
+        if new:
+            append_allow(new)
+        return
+    for rel, what in new:
+        err("synced", f"{rel}: {what} — уходит всем вокруг, мимо TeamVisibility; проверь, что враг не узнает скрытого "
+            f"(позиция, цель, запасы, владелец), и добавь в tools/netleak_allow.txt с причиной")
+    for rel, what in allow:
+        if (what.startswith("synced:") or what == "getUpdateTag") and (rel, what) not in found:
+            warn("synced", f"tools/netleak_allow.txt: {rel} {what} больше нет в коде — убери строку")
 
 
 # ------------------------------------------------------------------ 5. static-cleanup
@@ -303,6 +362,51 @@ def check_static_cleanup():
                  f"(или добавь «// CLEANUP:» над полем)")
 
 
+# ------------------------------------------------------------------ 6. tx-close (соединение пула не возвращается)
+# finally { c.setAutoCommit(true); c.close(); }: порвалось соединение — setAutoCommit бросает, close не вызывается,
+# слот Hikari потерян навсегда; после poolSize сбоев core висит на getConnection. Возврат — DatabaseManager.closeTx.
+
+AUTOCOMMIT_ON = re.compile(r"^\s*\w+\.setAutoCommit\(\s*true\s*\)\s*;")
+PLAIN_CLOSE = re.compile(r"^\s*\w+\.close\(\)\s*;")
+
+
+def check_tx_close():
+    for rel in tracked():
+        if not rel.startswith("core-service/src/main/") or not rel.endswith(".java"):
+            continue
+        lines = read_lines(rel)
+        if lines is None:
+            continue
+        for i in range(len(lines) - 1):
+            if AUTOCOMMIT_ON.search(lines[i]) and PLAIN_CLOSE.search(lines[i + 1]):
+                err("tx-close", f"{rel}:{i + 2}: close() сразу после setAutoCommit(true) — бросит setAutoCommit, и "
+                    f"соединение не вернётся в пул (DatabaseManager.closeTx или try-with-resources)")
+
+
+# ------------------------------------------------------------------ 7. executor-daemon
+# Пул без фабрики потоков — не-daemon потоки без имени: держат JVM при остановке, в дампе потоков не опознать.
+
+BARE_EXECUTOR = re.compile(
+    r"Executors\.new(SingleThreadScheduledExecutor|SingleThreadExecutor|CachedThreadPool)\(\s*\)"
+    r"|Executors\.new(FixedThreadPool|ScheduledThreadPool)\(\s*[\w.]+\s*\)")
+
+
+def check_executor_daemon():
+    for rel in tracked():
+        if not rel.endswith(".java") or is_test(rel):
+            continue
+        lines = read_lines(rel)
+        if lines is None:
+            continue
+        for i, line in enumerate(lines):
+            if line.lstrip().startswith(("//", "*")):
+                continue
+            m = BARE_EXECUTOR.search(line)
+            if m:
+                warn("executor-daemon", f"{rel}:{i + 1}: {m.group(0)} без фабрики потоков — не-daemon и без имени "
+                     f"(держит JVM при остановке); дай фабрику с setDaemon(true) и именем")
+
+
 # ------------------------------------------------------------------ main
 
 CHECKS = {
@@ -310,7 +414,10 @@ CHECKS = {
     "log-secrets": check_log_secrets,
     "files-stream": check_files_stream,
     "broadcast": check_broadcast,
+    "synced": check_synced,
     "static-cleanup": check_static_cleanup,
+    "tx-close": check_tx_close,
+    "executor-daemon": check_executor_daemon,
 }
 
 
@@ -325,6 +432,7 @@ def main(argv=None):
             return 2
     if "--update-allow" in argv:
         check_broadcast(update=True)
+        check_synced(update=True)
         return 0
     for name, fn in CHECKS.items():
         if only and name != only:

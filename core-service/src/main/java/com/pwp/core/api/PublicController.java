@@ -139,6 +139,8 @@ public class PublicController {
      * NOBODY). Ник, уровень, клан, значки и место в топе остаются: от топов не скрываются.
      */
     static void hideDetails(Map<String, Object> m, com.pwp.api.social.Privacy.Settings s, com.pwp.api.social.Privacy.Relation rel) {
+        // закрыл «в сети» — время последнего входа тоже не видно: по нему так же следят, когда игрок заходит
+        if (!com.pwp.api.social.Privacy.allows(s, com.pwp.api.social.Privacy.Field.ONLINE, rel)) m.remove("lastJoin");
         if (com.pwp.api.social.Privacy.allows(s, com.pwp.api.social.Privacy.Field.PROFILE, rel)) return;
         for (String k : com.pwp.api.social.Privacy.PROFILE_DETAILS) m.remove(k);
         m.put("hidden", true);

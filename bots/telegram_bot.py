@@ -1,3 +1,4 @@
+import re
 import asyncio, json, httpx
 from pathlib import Path
 from telegram import Update
@@ -22,6 +23,13 @@ from auth_handlers import cards, subs
 from auth_handlers.screens.base import markup
 import logging
 log = logging.getLogger(__name__)
+
+_LOG_ID = re.compile(r"[0-9a-fA-F-]{32,36}|\d{5,}")
+
+
+def _log_path(path):
+    """Путь запроса к core для лога: без query и без id (telegram_id, discord id, uuid игрока — личные данные)."""
+    return _LOG_ID.sub("*", str(path).split("?", 1)[0])
 
 BASE = Path(__file__).parent.resolve()
 CMDS = BASE / config.COMMANDS_DIR
@@ -422,7 +430,7 @@ async def _api_get(path):
             r = await h.get(f"{config.CORE_API_URL}{path}", headers=headers)
             return r.json()
     except Exception as e:
-        log.warning("[TG] GET %s: %s", path, e)
+        log.warning("[TG] GET %s: %s", _log_path(path), e)
         return None
 
 async def reports_loop():

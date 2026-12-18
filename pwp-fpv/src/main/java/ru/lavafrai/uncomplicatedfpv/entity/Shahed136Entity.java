@@ -90,29 +90,25 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
     @NotNull
     private static final EntityDataAccessor<Boolean> LAUNCHED;
 
-    @NotNull
-    private static final EntityDataAccessor<Float> TARGET_X;
+    // PWP, античит: цель, связанная рация и настройки полёта — не в метаданных сущности (их ванильный трекинг шлёт
+    // всем, кто видит Шахед или UAV командира, и враг заранее знал точку удара). Нужны только серверу: полёт
+    // (updateFlight) и рация (RadioItem.inventoryTick) — там же; сохраняются в NBT как раньше.
+    private float targetX = 0.0F;
 
-    @NotNull
-    private static final EntityDataAccessor<Float> TARGET_Y;
+    private float targetY = 64.0F;
 
-    @NotNull
-    private static final EntityDataAccessor<Float> TARGET_Z;
+    private float targetZ = 0.0F;
 
     @NotNull
     private static final EntityDataAccessor<Float> HEALTH;
 
-    @NotNull
-    private static final EntityDataAccessor<String> LINKED_RADIO_UUID;
+    private String linkedRadioUuid = "";
 
-    @NotNull
-    private static final EntityDataAccessor<Float> SET_SPEED;
+    private float setSpeed = 0.5F;
 
-    @NotNull
-    private static final EntityDataAccessor<Float> SET_ALTITUDE;
+    private float setAltitude = 100.0F;
 
-    @NotNull
-    private static final EntityDataAccessor<Boolean> EVASIVE_MODE;
+    private boolean evasiveMode = false;
 
     @NotNull
     private static final EntityDataAccessor<Float> ROLL;
@@ -147,14 +143,7 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
     @Override
     protected void defineSynchedData() {
         this.entityData.define(LAUNCHED, false);
-        this.entityData.define(TARGET_X, 0.0F);
-        this.entityData.define(TARGET_Y, 64.0F);
-        this.entityData.define(TARGET_Z, 0.0F);
         this.entityData.define(HEALTH, 20.0F);
-        this.entityData.define(LINKED_RADIO_UUID, "");
-        this.entityData.define(SET_SPEED, 0.5F);
-        this.entityData.define(SET_ALTITUDE, 100.0F);
-        this.entityData.define(EVASIVE_MODE, false);
         this.entityData.define(ROLL, 0.0F);
     }
 
@@ -170,42 +159,39 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
     @NotNull
     public final Vec3 getTargetPos() {
         return new Vec3(
-                this.entityData.get(TARGET_X).floatValue(),
-                this.entityData.get(TARGET_Y).floatValue(),
-                this.entityData.get(TARGET_Z).floatValue());
+                this.targetX,
+                this.targetY,
+                this.targetZ);
     }
 
     public final void setTargetPos(double x, double y, double z) {
-        this.entityData.set(TARGET_X, (float) x);
-        this.entityData.set(TARGET_Y, (float) y);
-        this.entityData.set(TARGET_Z, (float) z);
+        this.targetX = (float) x;
+        this.targetY = (float) y;
+        this.targetZ = (float) z;
     }
 
     public final void setSetSpeed(float speed) {
-        this.entityData.set(SET_SPEED, speed);
+        this.setSpeed = speed;
     }
 
     public final float getSetSpeed() {
-        Object var10000 = this.entityData.get(SET_SPEED);
-        return ((Number) var10000).floatValue();
+        return this.setSpeed;
     }
 
     public final void setSetAltitude(float altitude) {
-        this.entityData.set(SET_ALTITUDE, altitude);
+        this.setAltitude = altitude;
     }
 
     public final float getSetAltitude() {
-        Object var10000 = this.entityData.get(SET_ALTITUDE);
-        return ((Number) var10000).floatValue();
+        return this.setAltitude;
     }
 
     public final void setEvasiveMode(boolean evasive) {
-        this.entityData.set(EVASIVE_MODE, evasive);
+        this.evasiveMode = evasive;
     }
 
     public final boolean isEvasiveMode() {
-        Object var10000 = this.entityData.get(EVASIVE_MODE);
-        return (Boolean) var10000;
+        return this.evasiveMode;
     }
 
     public final float getRoll() {
@@ -232,12 +218,11 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
 
     @NotNull
     public final String getLinkedRadioUUID() {
-        Object var10000 = this.entityData.get(LINKED_RADIO_UUID);
-        return (String) var10000;
+        return this.linkedRadioUuid;
     }
 
     public final void setLinkedRadioUUID(@NotNull String uuid) {
-        this.entityData.set(LINKED_RADIO_UUID, uuid);
+        this.linkedRadioUuid = uuid;
     }
 
     public final void setOwnerUUID(@Nullable UUID uuid) {
@@ -579,9 +564,9 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
             DoubleValue var10000 = ServerConfig.SHAHED136_MAX_DISTANCE;
             Double maxDistance = var10000.get();
             Vec3 startPos = new Vec3(
-                    this.entityData.get(TARGET_X).floatValue(),
-                    this.entityData.get(TARGET_Y).floatValue(),
-                    this.entityData.get(TARGET_Z).floatValue());
+                    this.targetX,
+                    this.targetY,
+                    this.targetZ);
             if (this.position().distanceTo(startPos) > maxDistance * 2.0) {
                 this.explode();
             }
@@ -647,8 +632,8 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
             float spread = 25.0F;
             float dx = (random.nextFloat() * 2.0F - 1.0F) * spread;
             float dz = (random.nextFloat() * 2.0F - 1.0F) * spread;
-            this.entityData.set(TARGET_X, this.entityData.get(TARGET_X).floatValue() + dx);
-            this.entityData.set(TARGET_Z, this.entityData.get(TARGET_Z).floatValue() + dz);
+            this.targetX = this.targetX + dx;
+            this.targetZ = this.targetZ + dz;
             this.setDeltaMovement(
                     Vec3.directionFromRotation(0.0F, this.getYRot()).scale(0.1));
         }
@@ -675,15 +660,15 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
         }
 
         if (tag.contains("TargetX")) {
-            this.entityData.set(TARGET_X, tag.getFloat("TargetX"));
+            this.targetX = tag.getFloat("TargetX");
         }
 
         if (tag.contains("TargetY")) {
-            this.entityData.set(TARGET_Y, tag.getFloat("TargetY"));
+            this.targetY = tag.getFloat("TargetY");
         }
 
         if (tag.contains("TargetZ")) {
-            this.entityData.set(TARGET_Z, tag.getFloat("TargetZ"));
+            this.targetZ = tag.getFloat("TargetZ");
         }
 
         if (tag.contains("Health")) {
@@ -722,12 +707,9 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
     @Override
     protected void addAdditionalSaveData(@NotNull CompoundTag tag) {
         tag.putBoolean("Launched", this.isLaunched());
-        Object var10002 = this.entityData.get(TARGET_X);
-        tag.putFloat("TargetX", ((Number) var10002).floatValue());
-        var10002 = this.entityData.get(TARGET_Y);
-        tag.putFloat("TargetY", ((Number) var10002).floatValue());
-        var10002 = this.entityData.get(TARGET_Z);
-        tag.putFloat("TargetZ", ((Number) var10002).floatValue());
+        tag.putFloat("TargetX", this.targetX);
+        tag.putFloat("TargetY", this.targetY);
+        tag.putFloat("TargetZ", this.targetZ);
         tag.putFloat("Health", this.getHealth());
         tag.putString("LinkedRadioUUID", this.getLinkedRadioUUID());
         if (this.ownerUUID != null) {
@@ -766,21 +748,7 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
         EntityDataAccessor var10000 = SynchedEntityData.defineId(Shahed136Entity.class, EntityDataSerializers.BOOLEAN);
         LAUNCHED = var10000;
         var10000 = SynchedEntityData.defineId(Shahed136Entity.class, EntityDataSerializers.FLOAT);
-        TARGET_X = var10000;
-        var10000 = SynchedEntityData.defineId(Shahed136Entity.class, EntityDataSerializers.FLOAT);
-        TARGET_Y = var10000;
-        var10000 = SynchedEntityData.defineId(Shahed136Entity.class, EntityDataSerializers.FLOAT);
-        TARGET_Z = var10000;
-        var10000 = SynchedEntityData.defineId(Shahed136Entity.class, EntityDataSerializers.FLOAT);
         HEALTH = var10000;
-        var10000 = SynchedEntityData.defineId(Shahed136Entity.class, EntityDataSerializers.STRING);
-        LINKED_RADIO_UUID = var10000;
-        var10000 = SynchedEntityData.defineId(Shahed136Entity.class, EntityDataSerializers.FLOAT);
-        SET_SPEED = var10000;
-        var10000 = SynchedEntityData.defineId(Shahed136Entity.class, EntityDataSerializers.FLOAT);
-        SET_ALTITUDE = var10000;
-        var10000 = SynchedEntityData.defineId(Shahed136Entity.class, EntityDataSerializers.BOOLEAN);
-        EVASIVE_MODE = var10000;
         var10000 = SynchedEntityData.defineId(Shahed136Entity.class, EntityDataSerializers.FLOAT);
         ROLL = var10000;
     }

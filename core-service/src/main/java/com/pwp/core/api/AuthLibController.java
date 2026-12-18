@@ -138,7 +138,7 @@ public class AuthLibController {
             // записи уходят только по hasJoined: спам join со случайным serverId растил карту без предела
             if (joinCache.size() > 2_000) joinCache.values().removeIf(e -> nowJoin - e.timestamp > JOIN_CACHE_TTL);
             joinCache.put(body.serverId, new JoinEntry(uuid, pl.nickname, nowJoin));
-            log.info("JOIN: uuid={}, name={}, serverId={}", uuid, pl.nickname, body.serverId);
+            log.info("JOIN: uuid={}, name={}, serverId={}", uuid, pl.nickname, idPrefix(body.serverId));
             ctx.status(204).result("");
         } catch (BanException e) {
             ctx.status(403).json(err(e.getMessage()));
@@ -148,16 +148,25 @@ public class AuthLibController {
         }
     }
 
+    /**
+     * serverId рукопожатия в логе — только начало: целиком это ключ к профилю на время JOIN_CACHE_TTL
+     * (по нику и serverId hasJoined отдаёт профиль), а лог читают не только владельцы.
+     */
+    static String idPrefix(String serverId) {
+        if (serverId == null) return "null";
+        return serverId.length() <= 6 ? "…" : serverId.substring(0, 6) + "…";
+    }
+
     private void handleHasJoined(io.javalin.http.Context ctx) {
         try {
             String username = ctx.queryParam("username");
             String serverId = ctx.queryParam("serverId");
             if (username == null || serverId == null) { ctx.status(400).json(err("Missing params")); return; }
-            log.info("HASJOINED: username={}, serverId={}", username, serverId);
+            log.info("HASJOINED: username={}, serverId={}", username, idPrefix(serverId));
             JoinEntry entry = joinCache.get(serverId);
             if (entry == null || System.currentTimeMillis() - entry.timestamp > JOIN_CACHE_TTL) {
                 if (entry != null) joinCache.remove(serverId);
-                log.warn("HASJOINED FAIL: not found, serverId={}", serverId);
+                log.warn("HASJOINED FAIL: not found, serverId={}", idPrefix(serverId));
                 ctx.status(204).result(""); return;
             }
             if (!entry.username.equalsIgnoreCase(username)) {

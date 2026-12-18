@@ -144,7 +144,8 @@ public class SecurityController {
                             psUpdate.setString(1, newIp);
                             psUpdate.setString(2, confirmedUuid);
                             psUpdate.executeUpdate();
-                            log.info("IP confirmed for {}: set last_ip = {}", confirmedUuid, newIp);
+                            // без адреса: связка «uuid — IP» уже в БД, в логе (хранится неделю) она лишняя
+                            log.info("IP confirmed for {}: last_ip обновлён", confirmedUuid);
                         }
                     } else if ("deny".equals(body.action) && newIp != null) {
                         blockIp(newIp);

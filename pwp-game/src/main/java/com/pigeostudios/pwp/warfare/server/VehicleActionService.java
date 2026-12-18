@@ -70,7 +70,12 @@ public final class VehicleActionService {
                             p.serverLevel(), v, WarfareData.of(v).getString(WarfareKeys.VEHICLE_TEAM))
                     : new boolean[] {false, false, false};
             for (Action a : VehicleActions.logistics(s.ownTeam(), truck, ctx[0], ctx[1], ctx[2])) actions.add(a.id());
-            if (truck) {
+            // запасы и места чужой машины врагу не уходят (античит): глазом их не видно, а меню открывается в 8 блоках
+            // от любой машины — враг узнавал, сколько материалов везёт грузовик и сколько мест свободно
+            boolean seeStock = com.pigeostudios.pwp.warfare.match.TeamVisibility.visible(
+                    WarfareData.of(v).getString(WarfareKeys.VEHICLE_TEAM),
+                    com.pigeostudios.pwp.warfare.network.PacketHandler.viewerKey(p));
+            if (truck && seeStock) {
                 o.addProperty("build", LogisticsService.build(v));
                 o.addProperty("ammo", LogisticsService.ammo(v));
                 o.addProperty("cap", LogisticsService.capacity(v));
@@ -82,8 +87,10 @@ public final class VehicleActionService {
             boolean lobbyV = LobbyRangeService.isVehicle(v);
             for (Action a : VehicleActions.training(
                     training(p) || lobbyV, s.ownTeam() || lobbyV, padOf(p, v) != null || lobbyV)) actions.add(a.id());
-            o.addProperty("mats", WarfareData.of(v).getInt(WarfareKeys.VEHICLE_MATS));
-            o.addProperty("pool", hasPool(v));
+            if (seeStock) {
+                o.addProperty("mats", WarfareData.of(v).getInt(WarfareKeys.VEHICLE_MATS));
+                o.addProperty("pool", hasPool(v));
+            }
             o.addProperty(
                     "roleSource",
                     com.pigeostudios.pwp.warfare.build.RoleSource.ofVehicle(category(p, v))
@@ -100,7 +107,7 @@ public final class VehicleActionService {
             // «Сесть» и раздел «Пассажиры» (лидер в машине своего отряда)
             boolean in = p.getVehicle() != null && p.getVehicle().getRootVehicle() == v;
             int free = freeSeats(v);
-            o.addProperty("free", free);
+            if (seeStock) o.addProperty("free", free);
             if (com.pigeostudios.pwp.warfare.vehicles.PassengerRules.canEnter(s.ownTeam(), in, free))
                 actions.add(Action.ENTER.id());
             if (com.pigeostudios.pwp.warfare.vehicles.PassengerRules.canManage(

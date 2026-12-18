@@ -217,6 +217,11 @@ public class PlayerController {
         PlayerProfile v = publicView(full);
         String owner = full.player == null ? "" : full.player.uuid;
         if (!com.pwp.core.db.PrivacyRepository.allows(viewer, owner, com.pwp.api.social.Privacy.Field.PROFILE)) hide(v);
+        // закрыл «в сети» — и время последнего входа не видно (по нему видно, когда игрок заходит), как на сайте
+        else if (v.player != null
+                && !com.pwp.core.db.PrivacyRepository.allows(viewer, owner, com.pwp.api.social.Privacy.Field.ONLINE)) {
+            v.player.lastJoin = null;
+        }
         return v;
     }
 

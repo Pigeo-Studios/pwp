@@ -34,8 +34,13 @@ public class CoreApplication {
 
         // Cleanup просроченных токенов при старте
         cleanupExpiredTokens();
-        // И раз в час
-        java.util.concurrent.Executors.newSingleThreadScheduledExecutor()
+        // И раз в час. Поток — daemon с именем, как у прочих фоновых пулов core (PartyHub, BackupService): пул без
+        // фабрики давал безымянный не-daemon поток, который держал JVM после остановки сервера
+        java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                    Thread t = new Thread(r, "token-cleanup");
+                    t.setDaemon(true);
+                    return t;
+                })
             .scheduleAtFixedRate(() -> cleanupExpiredTokens(), 1, 1, java.util.concurrent.TimeUnit.HOURS);
         // автопередача главы неактивного клана (docs/CLAN_ROLES_PLAN.md §1.3), раз в час
         com.pwp.core.db.ClanSuccessionJob.start();

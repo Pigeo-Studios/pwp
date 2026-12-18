@@ -64,3 +64,41 @@ pwp-game/src/main/java/com/pigeostudios/pwp/warfare/squad/CommanderOfficeService
 pwp-game/src/main/java/com/pigeostudios/pwp/warfare/squad/SquadActions.java  sendToAllClients  # синк матча: SyncGameData склеивается и рассылается по команде (PacketHandler.sendByViewer/TeamVisibility), враг чужого не получает
 pwp-game/src/main/java/com/pigeostudios/pwp/warfare/staging/StagingPackets.java  PacketDistributor.DIMENSION  # состояние этапа подготовки — публично для всех в измерении
 pwp-game/src/main/java/com/pigeostudios/pwp/warfare/staging/StagingService.java  sendToAllClients  # синк матча: SyncGameData склеивается и рассылается по команде (PacketHandler.sendByViewer/TeamVisibility), враг чужого не получает
+
+# Синхронизируемые поля сущностей (synced:ИМЯ) и тег блока (getUpdateTag) — уходят всем вокруг, мимо TeamVisibility.
+# Причина — почему врагу можно знать (видно глазом, нужно для рисования). Проверка synced в tools/check_leaks.py.
+pwp-fpv/src/main/java/ru/lavafrai/uncomplicatedfpv/entity/AddonDroneEntity.java  synced:SIGNAL_QUALITY  # качество связи дрона — HUD оператора; врагу видно лишь, что дрон под РЭБ (он и так видит дрон и свою РЭБ)
+pwp-fpv/src/main/java/ru/lavafrai/uncomplicatedfpv/entity/AddonDroneEntity.java  synced:SIGNAL_LOST  # обрыв связи — дрон падает у всех на глазах; позиция оператора убрана из синхронизации (18.12)
+pwp-fpv/src/main/java/ru/lavafrai/uncomplicatedfpv/entity/BaseRebEntity.java  synced:HEALTH  # прочность РЭБ — ломается на глазах, нужна для рисования повреждений
+pwp-fpv/src/main/java/ru/lavafrai/uncomplicatedfpv/entity/BaseRebEntity.java  synced:IS_ENABLED  # РЭБ включена — видно по индикатору/звуку на месте
+pwp-fpv/src/main/java/ru/lavafrai/uncomplicatedfpv/entity/Shahed136Entity.java  synced:HEALTH  # прочность Шахеда — сбивают на глазах; цель и рация НЕ синхронизируются (только сервер, 18.12)
+pwp-fpv/src/main/java/ru/lavafrai/uncomplicatedfpv/entity/Shahed136Entity.java  synced:LAUNCHED  # запущен/на земле — анимация полёта, видно глазом
+pwp-fpv/src/main/java/ru/lavafrai/uncomplicatedfpv/entity/Shahed136Entity.java  synced:ROLL  # крен — рисование полёта
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/block/AGSConstructionBlockEntity.java  getUpdateTag  # стройка установки: прогресс, команда, разбор — видно глазом (стадия и в BlockState)
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/block/M2ConstructionBlockEntity.java  getUpdateTag  # стройка установки: прогресс, команда, разбор — видно глазом (стадия и в BlockState)
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/block/MortarConstructionBlockEntity.java  getUpdateTag  # стройка установки: прогресс, команда, разбор — видно глазом (стадия и в BlockState)
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/block/RebConstructionBlockEntity.java  getUpdateTag  # стройка установки: прогресс, команда, разбор — видно глазом (стадия и в BlockState)
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/block/TOWConstructionBlockEntity.java  getUpdateTag  # стройка установки: прогресс, команда, разбор — видно глазом (стадия и в BlockState)
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/block/BarbedWireBlockEntity.java  getUpdateTag  # колючка: прогресс стройки и команда — видно глазом
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/block/VehicleStationBlockEntity.java  getUpdateTag  # площадка техники: прогресс стройки и команда — видно глазом
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/block/WallBlockEntity.java  getUpdateTag  # стена: прогресс, команда, связи стен — видно глазом; TransformTo — что станет блок, мелочь
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/block/HubBlockEntity.java  getUpdateTag  # рация ФОБа: только видимое (стадия, прочность, горение); запасы и кулдауны — своим (sendTeamData), 17.12
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/block/AmmoBagBlockEntity.java  getUpdateTag  # мешок: без хозяина и запаса — хозяин своему (sendOwnerTo), 17.12
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/block/AmmoStackBlockEntity.java  getUpdateTag  # стопка патронов: пустой тег, 17.12
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/block/VehicleSpawnerBlockEntity.java  getUpdateTag  # спавнер техники: без таймера и груза — своим (sendTeamData), 17.12
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/entity/AGS30Entity.java  synced:TURRET_YAW  # поворот ствола установки — видно глазом
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/entity/AGS30Entity.java  synced:TURRET_PITCH  # наклон ствола — видно глазом
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/entity/AGS30Entity.java  synced:HAS_MAGAZINE  # лента/магазин на месте — видно на модели
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/entity/AGS30Entity.java  synced:AMMO_COUNT  # остаток ленты — HUD стрелка; врагу мелочь (маска по зрителю — как EnemyHealthMask, если понадобится)
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/entity/AGS30Entity.java  synced:IS_AIMING  # кто-то целится — видно глазом
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/entity/AGS30Entity.java  synced:IS_FIRING  # стреляет — видно и слышно
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/entity/M2BrowningEntity.java  synced:TURRET_YAW  # поворот ствола установки — видно глазом
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/entity/M2BrowningEntity.java  synced:TURRET_PITCH  # наклон ствола — видно глазом
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/entity/M2BrowningEntity.java  synced:HAS_MAGAZINE  # лента/магазин на месте — видно на модели
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/entity/M2BrowningEntity.java  synced:AMMO_COUNT  # остаток ленты — HUD стрелка; врагу мелочь (маска по зрителю — как EnemyHealthMask, если понадобится)
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/entity/M2BrowningEntity.java  synced:IS_AIMING  # кто-то целится — видно глазом
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/entity/M2BrowningEntity.java  synced:IS_FIRING  # стреляет — видно и слышно
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/entity/SupplyCrateEntity.java  synced:AMMO_KIND  # вид ящика (патроны/стройка) — разная модель, видно глазом
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/entity/SupplyCrateEntity.java  synced:GIFT  # праздничный вид ящика — косметика
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/entity/SupplyCrateEntity.java  synced:TEAM_OWNER  # команда ящика — нужна клиенту для подсказки; видно по месту сброса
+pwp-game/src/main/java/com/pigeostudios/pwp/warfare/entity/SupplyCrateEntity.java  synced:MATERIALS  # остаток ящика — подсказка своим (LookPromptHud); врагу мелочь, маска по зрителю — в отчёте 18.12

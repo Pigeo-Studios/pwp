@@ -651,7 +651,10 @@ public class AdminController {
                 + "first_join, last_join, s.until_1, s.until_2, s.until_3 FROM players p "
                 + "LEFT JOIN player_support s ON s.uuid = p.uuid";
             if (q != null && !q.isEmpty()) {
-                sql += " WHERE nickname LIKE ? ESCAPE '!' OR login LIKE ? ESCAPE '!' OR p.uuid LIKE ? ESCAPE '!'";
+                // поиск по логину — только с player.private: иначе подбором «LIKE» логин узнаётся по буквам
+                sql += priv
+                        ? " WHERE nickname LIKE ? ESCAPE '!' OR login LIKE ? ESCAPE '!' OR p.uuid LIKE ? ESCAPE '!'"
+                        : " WHERE nickname LIKE ? ESCAPE '!' OR nickname LIKE ? ESCAPE '!' OR p.uuid LIKE ? ESCAPE '!'";
             }
             sql += " ORDER BY last_join DESC LIMIT ? OFFSET ?";
             try (var c = com.pwp.core.db.DatabaseManager.getConnection();
@@ -671,7 +674,8 @@ public class AdminController {
                         Map<String, Object> m = new HashMap<>();
                         m.put("uuid", rs.getString("uuid"));
                         m.put("nickname", rs.getString("nickname"));
-                        m.put("login", rs.getString("login"));
+                        // логин — половина учётных данных (вход по логину и паролю): как личные поля, только с player.private
+                        com.pwp.core.staff.PersonalFields.put(m, "login", rs.getString("login"), priv);
                         m.put("role", rs.getString("role"));
                         boolean isBanned = rs.getBoolean("is_banned");
                         java.sql.Timestamp until = rs.getTimestamp("banned_until");
@@ -718,7 +722,8 @@ public class AdminController {
                         hwid = rs.getString("hwid");
                         m.put("uuid", rs.getString("uuid"));
                         m.put("nickname", rs.getString("nickname"));
-                        m.put("login", rs.getString("login"));
+                        // логин — половина учётных данных: только с player.private (как hwid ниже)
+                        com.pwp.core.staff.PersonalFields.put(m, "login", rs.getString("login"), com.pwp.core.staff.PersonalFields.allowed(ctx));
                         m.put("role", rs.getString("role"));
                         m.put("is_banned", rs.getBoolean("is_banned"));
                         m.put("ban_reason", rs.getString("ban_reason"));

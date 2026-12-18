@@ -34,6 +34,9 @@ public class DatabaseManager {
         hikari.addDataSourceProperty("useServerPrepStmts", "true");
         hikari.addDataSourceProperty("rewriteBatchedStatements", "true");
         hikari.setPoolName("PWP-Core-Pool");
+        // соединение, которое держат дольше 30 с, — почти наверняка утечка (не вернули в пул): Hikari пишет в лог
+        // стек того, кто его взял; без этого потерянные слоты видно только по зависанию на getConnection
+        hikari.setLeakDetectionThreshold(30_000);
 
         dataSource = new HikariDataSource(hikari);
         log.info("Database pool initialized: {}:{}/{}", cfg.host, cfg.port, cfg.name);
@@ -954,6 +957,43 @@ public class DatabaseManager {
 
     public static Connection getConnection() throws SQLException {
         return dataSource.getConnection();
+    }
+
+    /**
+     * Откат транзакции в {@code catch}: ошибка самого отката (соединение порвалось) не затирает исходную, а
+     * прикладывается к ней ({@code addSuppressed}). Без этого {@code rollback()} бросал своё исключение, и вызывающий
+     * видел «connection closed» вместо настоящей причины.
+     */
+    public static void rollbackQuietly(Connection c, Exception cause) {
+        if (c == null) return;
+        try {
+            c.rollback();
+        } catch (SQLException e) {
+            if (cause != null) cause.addSuppressed(e);
+            else log.warn("Откат транзакции не удался", e);
+        }
+    }
+
+    /**
+     * Конец транзакции в {@code finally}: вернуть autocommit и всегда закрыть соединение. Раньше было
+     * {@code setAutoCommit(true); close();} подряд — на порванном соединении первый вызов бросал, {@code close()} не
+     * вызывался, и слот пула Hikari терялся навсегда (после poolSize таких сбоев core висел на getConnection).
+     * Ошибки здесь только в лог: данные уже закоммичены или откачены, а исключение из {@code finally} затёрло бы
+     * исходное.
+     */
+    public static void closeTx(Connection c) {
+        if (c == null) return;
+        try {
+            c.setAutoCommit(true);
+        } catch (SQLException e) {
+            log.warn("autocommit не возвращён (соединение порвано?)", e);
+        } finally {
+            try {
+                c.close();
+            } catch (SQLException e) {
+                log.warn("Соединение не закрыто", e);
+            }
+        }
     }
 
     public static void shutdown() {

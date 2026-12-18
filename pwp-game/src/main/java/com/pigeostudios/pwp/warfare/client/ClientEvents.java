@@ -72,6 +72,13 @@ public class ClientEvents {
         // роль прошлого сервера не переносится на следующий (лобби → матч → лобби): сервер пришлёт свою при входе
         ClientData.myCurrentKit = "Unassigned";
         ClientData.availableKits = new java.util.ArrayList<>();
+        // по id сущности и по нику: на следующем сервере id переиспользуются — чужой игрок рисовался бы «нокнутым»,
+        // чужая машина — со статусом прошлой; ники говоривших и скины прошлого матча копились бы за всю игру
+        ClientData.DOWNED_PLAYERS.clear();
+        ClientData.vehicleStatuses.clear();
+        ClientData.SQUAD_SPEAKERS.clear();
+        ClientData.RADIO_SPEAKERS.clear();
+        ClientSkinManager.clear();
         // статус для Discord лаунчер берёт из core (волна 3Б, M) — отдельного канала игра → лаунчер нет
     }
 

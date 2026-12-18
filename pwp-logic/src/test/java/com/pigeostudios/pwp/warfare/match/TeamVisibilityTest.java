@@ -37,6 +37,17 @@ class TeamVisibilityTest {
     }
 
     @Test
+    void enemyHealthIsAlwaysFull() {
+        assertEquals(7F, TeamVisibility.health("BLUE", 7F, 20F, "BLUE"));
+        assertEquals(20F, TeamVisibility.health("BLUE", 7F, 20F, "RED"));
+        assertEquals(20F, TeamVisibility.health("BLUE", 7F, 20F, TeamVisibility.NONE));
+        assertEquals(7F, TeamVisibility.health("BLUE", 7F, 20F, TeamVisibility.ALL));
+        assertEquals(7F, TeamVisibility.health(null, 7F, 20F, "RED"));
+        // смерть видна всем — иначе клиент не проиграет падение
+        assertEquals(0F, TeamVisibility.health("BLUE", 0F, 20F, "RED"));
+    }
+
+    @Test
     void enemyTicketsNeverReachThePlayer() {
         assertEquals(412, TeamVisibility.tickets("BLUE", 412, "BLUE"));
         assertEquals(TeamVisibility.HIDDEN_TICKETS, TeamVisibility.tickets("RED", 388, "BLUE"));

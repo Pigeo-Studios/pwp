@@ -471,7 +471,8 @@ public class AnticheatController {
                 log.info("P5 verify OK: {}", playerName);
                 ctx.json(Map.of("allow", true, "reason", "ok"));
             } else {
-                log.warn("P5 verify MISMATCH: {} (challenge={}, proof={})", playerName, challenge, proof);
+                // без challenge и proof: пара «challenge, HMAC(challenge, токен сессии)» из лога позволяет перебирать токен офлайн
+                log.warn("P5 verify MISMATCH: {}", playerName);
                 ctx.json(verifyResponse(false, "Подтверждение входа не пройдено", "proof mismatch"));
             }
         });

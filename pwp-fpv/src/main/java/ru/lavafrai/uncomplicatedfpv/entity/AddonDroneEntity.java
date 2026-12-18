@@ -79,14 +79,9 @@ public abstract class AddonDroneEntity extends DroneEntity {
     private static final GameProfile DRONE_LOADER_FAKE_PROFILE = new GameProfile(
             UUID.nameUUIDFromBytes("UncomplicatedFPV-DroneLoader".getBytes(StandardCharsets.UTF_8)), "[UFPV_Drone]");
 
-    private static final EntityDataAccessor<Float> OPERATOR_POS_X =
-            SynchedEntityData.defineId(AddonDroneEntity.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Float> OPERATOR_POS_Y =
-            SynchedEntityData.defineId(AddonDroneEntity.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Float> OPERATOR_POS_Z =
-            SynchedEntityData.defineId(AddonDroneEntity.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Boolean> OPERATOR_POS_VALID =
-            SynchedEntityData.defineId(AddonDroneEntity.class, EntityDataSerializers.BOOLEAN);
+    // Позиция оператора в метаданные сущности не идёт (PWP, античит): их ванильный трекинг шлёт всем, кто видит
+    // дрон, и враг получал точку, где лежит безоружный оператор. Клиенту-оператору она и так известна — это его
+    // собственные глаза (управление с монитора не двигает игрока), см. DroneOverlayContext.getDistanceFromOperator.
     private static final EntityDataAccessor<Float> SIGNAL_QUALITY =
             SynchedEntityData.defineId(AddonDroneEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> SIGNAL_LOST =
@@ -118,10 +113,6 @@ public abstract class AddonDroneEntity extends DroneEntity {
 
     protected AddonDroneEntity(@NotNull EntityType<? extends DroneEntity> type, @NotNull Level level) {
         super(type, level);
-        this.entityData.define(OPERATOR_POS_X, 0.0F);
-        this.entityData.define(OPERATOR_POS_Y, 0.0F);
-        this.entityData.define(OPERATOR_POS_Z, 0.0F);
-        this.entityData.define(OPERATOR_POS_VALID, false);
         this.entityData.define(SIGNAL_QUALITY, 1.0F);
         this.entityData.define(SIGNAL_LOST, false);
     }
@@ -329,14 +320,10 @@ public abstract class AddonDroneEntity extends DroneEntity {
 
     // ---- связь ----
 
-    /** Откуда оператор управляет (точка глаз в момент подключения); на клиенте — из синхронизации. */
+    /** Откуда оператор управляет (точка глаз в момент подключения); на клиенте — null (не синхронизируется). */
     @Nullable
     public Vec3 getOperatorPosition() {
-        if (level().isClientSide) {
-            if (!entityData.get(OPERATOR_POS_VALID)) return null;
-            return new Vec3(
-                    entityData.get(OPERATOR_POS_X), entityData.get(OPERATOR_POS_Y), entityData.get(OPERATOR_POS_Z));
-        }
+        if (level().isClientSide) return null;
         if (controlSession != null) return controlSession.originPos();
         return operatorPosition;
     }
@@ -352,14 +339,6 @@ public abstract class AddonDroneEntity extends DroneEntity {
     private void updateOperatorPosition() {
         Vec3 pos = controlSession != null ? controlSession.originPos() : operatorPosition;
         operatorPosition = pos;
-        if (pos != null) {
-            setIfChanged(OPERATOR_POS_X, (float) pos.x);
-            setIfChanged(OPERATOR_POS_Y, (float) pos.y);
-            setIfChanged(OPERATOR_POS_Z, (float) pos.z);
-            setIfChanged(OPERATOR_POS_VALID, true);
-        } else {
-            setIfChanged(OPERATOR_POS_VALID, false);
-        }
     }
 
     /** Синхронизируемое поле — только если значение правда изменилось (не будить отправку данных сущности). */

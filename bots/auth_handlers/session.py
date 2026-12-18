@@ -12,6 +12,7 @@ log = logging.getLogger(__name__)
 
 STATE_FILE = Path(__file__).resolve().parents[1] / "tg_sessions.json"
 KEEP_SECONDS = 7 * 86400  # шаги старше недели забываем
+PRUNE_EVERY = 60.0  # чистка памяти от заброшенных сессий — не чаще раза в минуту
 
 
 class State(Enum):
@@ -50,6 +51,7 @@ class UserSession:
         self.stolen = False
         self.pass_first = ""  # только память
         self.updated = 0.0
+        self.seen = 0.0  # только память: последнее обращение (get_session), по нему сессию забываем
         # аккаунт — из core при каждом показе меню
         self.uuid = ""
         self.nickname = ""
@@ -110,6 +112,21 @@ class UserSession:
 
 _sessions: dict[int, UserSession] = {}
 _loaded = False
+_last_prune = 0.0
+
+
+def _prune(now):
+    """Забыть в памяти сессии, к которым не обращались дольше KEEP_SECONDS.
+
+    get_session создаёт запись на любой uid, а чистка по KEEP_SECONDS была только при записи в файл: в памяти записи
+    жили до перезапуска бота и копились на каждого, кто хоть раз написал. Возраст — по последнему обращению или
+    шагу (что позже), чтобы не забыть активного игрока, у которого шаг давно не менялся.
+    """
+    stale = [uid for uid, s in _sessions.items() if now - max(s.seen, s.updated) > KEEP_SECONDS]
+    for uid in stale:
+        del _sessions[uid]
+    if stale:
+        log.info("[TG] забыто сессий из памяти: %d", len(stale))
 
 
 def _load(path=None):
@@ -121,10 +138,10 @@ def _load(path=None):
 
 
 def get_session(uid: int, path=None) -> UserSession:
-    global _loaded
+    global _loaded, _last_prune
+    now = time.time()
     if not _loaded:
         _loaded = True
-        now = time.time()
         for k, d in _load(path).items():
             try:
                 if now - float(d.get("updated") or 0) < KEEP_SECONDS:
@@ -133,9 +150,14 @@ def get_session(uid: int, path=None) -> UserSession:
                     _sessions[s.uid] = s
             except (TypeError, ValueError) as e:
                 log.warning("[TG] сессия %s пропущена: %s", k, e)
-    if uid not in _sessions:
-        _sessions[uid] = UserSession(uid)
-    return _sessions[uid]
+    if now - _last_prune >= PRUNE_EVERY:
+        _last_prune = now
+        _prune(now)
+    s = _sessions.get(uid)
+    if s is None:
+        s = _sessions[uid] = UserSession(uid)
+    s.seen = now
+    return s
 
 
 def save(path=None):
@@ -163,6 +185,7 @@ def touch(session):
 
 
 def _reset_for_tests():
-    global _loaded
+    global _loaded, _last_prune
     _sessions.clear()
     _loaded = False
+    _last_prune = 0.0

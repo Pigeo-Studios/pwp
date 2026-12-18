@@ -55,6 +55,16 @@ public final class TeamVisibility {
         return visible(ownerTeam, viewerKey) ? value : hidden;
     }
 
+    /**
+     * Здоровье игрока команды {@code ownerTeam} в метаданных сущности для зрителя: своим и наблюдателю — как есть,
+     * врагу — полное ({@code max}). Ванильный трекинг шлёт HP каждого игрока всем вокруг, и чит рисует «полоски HP»
+     * врагов (в Squad врагу здоровье не видно). Смерть ({@code hp <= 0}) не прячется: её и так видно глазом.
+     */
+    public static float health(String ownerTeam, float hp, float max, String viewerKey) {
+        if (hp <= 0F || visible(ownerTeam, viewerKey)) return hp;
+        return max > 0F ? max : hp;
+    }
+
     /** Надпись тикетов на клиенте: скрытые — прочерк, безлимит («Разминка», «Стрельбище») — «∞», а не «9999». */
     public static String ticketsText(int tickets) {
         if (tickets == HIDDEN_TICKETS) return "—";

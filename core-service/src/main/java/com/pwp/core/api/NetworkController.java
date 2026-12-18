@@ -17,6 +17,13 @@ public class NetworkController {
 
     private static final ConcurrentHashMap<String, ServerHeartbeat> heartbeats = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, Long> botHeartbeats = new ConcurrentHashMap<>();
+    /**
+     * Сколько помнить замолчавший сервер или бота. Ключ — имя из тела запроса, и раньше записи не удалялись никогда:
+     * карта росла на каждое новое имя (переименования, временные матч-серверы, мусор в запросе). Час — как
+     * {@code ServerHealth} помнит сервер в «Состоянии серверов» ({@code FORGET_MS = WINDOW_MS}): {@link #publicRole}
+     * отвечает для него столько же, сколько раньше; все прочие чтения и так отсекают молчащих дольше 2 мин.
+     */
+    private static final long FORGET_MS = com.pwp.core.metrics.ServerHealth.WINDOW_MS;
     private static int recordOnline = 0;
     @SuppressWarnings("unused")
     private static String recordOnlineDate = "";
@@ -34,6 +41,8 @@ public class NetworkController {
             com.pwp.core.metrics.Metrics.recordServer(
                     req.server, req.online, req.mspt, req.tps, req.heapUsedMb, req.heapMaxMb);
             long nowMs = System.currentTimeMillis();
+            // забыть давно замолчавшие серверы — иначе карта копит имена за весь аптайм
+            heartbeats.values().removeIf(h -> nowMs - h.lastSeen > FORGET_MS);
             com.pwp.core.metrics.ServerHealth.INSTANCE.record(req.server, new com.pwp.core.metrics.ServerHealth.Sample(
                     nowMs, req.online, req.tps, req.mspt, req.heapUsedMb, req.heapMaxMb,
                     req.cpu == null ? -1 : req.cpu), req.uptimeSec);
@@ -61,7 +70,10 @@ public class NetworkController {
                 ctx.json(ApiResponse.error("bot name required"));
                 return;
             }
-            botHeartbeats.put(req.name, System.currentTimeMillis());
+            long nowMs = System.currentTimeMillis();
+            // забыть давно замолчавших ботов — иначе карта копит имена из запросов за весь аптайм
+            botHeartbeats.values().removeIf(at -> nowMs - at > FORGET_MS);
+            botHeartbeats.put(req.name, nowMs);
             ctx.json(ApiResponse.ok(Map.of("status", "ok")));
         });
 

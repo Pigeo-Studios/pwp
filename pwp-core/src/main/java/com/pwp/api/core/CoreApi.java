@@ -1128,6 +1128,15 @@ public final class CoreApi {
                 });
     }
 
+    /**
+     * Тело ответа core в лог — не длиннее 300 знаков: отказы сейчас короткие, но целиком тело уйдёт в лог сервера и с
+     * будущими полями (токен, почта), а огромная страница ошибки прокси раздувает файл.
+     */
+    static String logBody(String body) {
+        if (body == null) return "";
+        return body.length() <= 300 ? body : body.substring(0, 300) + "…(" + body.length() + ")";
+    }
+
     private static JsonObject parse(String method, String path, HttpResponse<String> response) {
         int code = response.statusCode();
         if (code >= 400 && code < 500 && code != 408 && code != 429) {
@@ -1135,12 +1144,12 @@ public final class CoreApi {
             // success:false, текст ошибки и код в поле HTTP_STATUS. null — сеть, тайм-аут, 5xx, 408 и 429 (их повторяет
             // Retry).
             if (REFUSAL_LOG.tryAcquire(method + code + path.replaceAll("[0-9a-fA-F-]{8,}|\\d+", "*"))) {
-                LOG.warn("Core API {} {} вернул {}: {}", method, path, code, response.body());
+                LOG.warn("Core API {} {} вернул {}: {}", method, path, code, logBody(response.body()));
             }
             return refusal(code, response.body());
         }
         if (code != 200 && code != 201) {
-            LOG.warn("Core API {} {} вернул {}: {}", method, path, code, response.body());
+            LOG.warn("Core API {} {} вернул {}: {}", method, path, code, logBody(response.body()));
         }
         JsonObject r = fromHttp(code, response.body());
         if (r == null && (code == 200 || code == 201)) LOG.warn("Core API {} {}: ответ не JSON-объект", method, path);

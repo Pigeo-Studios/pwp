@@ -34,6 +34,28 @@ public final class ReportData {
     public static final String REPORTS_TYPE = "adminReports";
     public static final String TARGET_TYPE = "adminReportTarget";
     public static final String MINE_TYPE = "myTickets";
+
+    /**
+     * Поля тикета, которые видит его автор («Мои обращения»). core отдаёт серверу вид модерации целиком: кто закрыл,
+     * кому и почему передан старшим (внутренняя причина), когда взят, uuid сторон и сколько ещё жалоб на цель — автору
+     * это не положено. Только белый список: новое служебное поле в core игроку не уйдёт.
+     */
+    private static final java.util.Set<String> MINE_FIELDS = java.util.Set.of(
+            "id", "kind", "server", "reporter", "target", "reason", "details", "status", "claimedBy", "verdict",
+            "createdAt", "updatedAt", "closedAt", "messages");
+
+    static JsonArray mineView(JsonArray tickets) {
+        JsonArray out = new JsonArray();
+        for (JsonElement e : tickets) {
+            if (!e.isJsonObject()) continue;
+            JsonObject t = new JsonObject();
+            for (var f : e.getAsJsonObject().entrySet()) {
+                if (MINE_FIELDS.contains(f.getKey())) t.add(f.getKey(), f.getValue());
+            }
+            out.add(t);
+        }
+        return out;
+    }
     public static final String TARGETS_TYPE = "reportTargets";
     public static final String HISTORY_TYPE = "adminPlayerHistory";
     public static final String ACTION_CLAIM = "report.claim";
@@ -122,7 +144,7 @@ public final class ReportData {
             public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
                 JsonObject o = new JsonObject();
                 o.addProperty("staff", ReportService.staffOnline(p.server));
-                if (array(r)) o.add("tickets", r.getAsJsonArray("data"));
+                if (array(r)) o.add("tickets", mineView(r.getAsJsonArray("data")));
                 else o.addProperty("error", AdminAction.ERR_CORE_DOWN);
                 return o.toString();
             }

@@ -70,6 +70,10 @@ public final class TournamentService {
     public static String viewJson(ServerPlayer p, JsonObject resp) {
         JsonObject d = CoreApi.isSuccess(resp) ? CoreApi.dataObject(resp) : null;
         if (d == null) return "{\"error\":true}";
+        // черновик (ещё не объявлен) — только организатору: core отдаёт серверу вид с uuid и черновиками, и перебором id
+        // любой игрок читал название, карту и формат будущего турнира (публичная страница черновики не показывает)
+        if (d.has("status") && "DRAFT".equals(d.get("status").getAsString())
+                && !PwpPermissions.has(p, StaffPerm.TOURNAMENT_MANAGE)) return "{\"error\":true}";
         String me = p.getStringUUID().toLowerCase(Locale.ROOT);
         JsonElement teams = d.get("teamList");
         if (teams != null && teams.isJsonArray()) {

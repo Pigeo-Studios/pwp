@@ -24,8 +24,9 @@ public class XpRepository {
 
     public static XpData addXp(String uuid, long amount) throws Exception {
         Connection c = DatabaseManager.getConnection();
-        c.setAutoCommit(false);
+        // setAutoCommit — внутри try: если он бросит, finally всё равно вернёт соединение в пул
         try {
+            c.setAutoCommit(false);
             // Ensure player exists (creates players + player_xp rows if missing)
             try (PreparedStatement ps = c.prepareStatement(
                     "INSERT IGNORE INTO players (uuid, nickname) VALUES (?, 'unknown')")) {
@@ -85,11 +86,11 @@ public class XpRepository {
             d.leveledUp = leveledUp;
             return d;
         } catch (Exception e) {
-            c.rollback();
+            // ошибка отката не затирает исходную, а close() ниже вызывается всегда — иначе слот пула терялся
+            DatabaseManager.rollbackQuietly(c, e);
             throw e;
         } finally {
-            c.setAutoCommit(true);
-            c.close();
+            DatabaseManager.closeTx(c);
         }
     }
 

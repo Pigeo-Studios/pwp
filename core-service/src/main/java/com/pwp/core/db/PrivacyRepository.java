@@ -6,8 +6,9 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,7 +20,21 @@ import org.slf4j.LoggerFactory;
  */
 public final class PrivacyRepository {
     private static final Logger LOG = LoggerFactory.getLogger(PrivacyRepository.class);
-    private static final Map<String, Privacy.Settings> CACHE = new ConcurrentHashMap<>();
+    /** Сколько игроков держать в кэше настроек; остальных читаем из БД заново. */
+    private static final int CACHE_MAX = 10_000;
+
+    /**
+     * Кэш настроек — LRU (тот же приём, что {@code MultiAccounts.JOIN_SEEN}): раньше был ConcurrentHashMap без
+     * вытеснения и рос на каждого уникального игрока (и на каждый uuid из запроса) за весь аптайм core. Порядок
+     * доступа меняет карту и на get, поэтому вся карта под synchronizedMap; операции те же, что были (get/put/clear).
+     */
+    private static final Map<String, Privacy.Settings> CACHE =
+            Collections.synchronizedMap(new LinkedHashMap<>(256, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Privacy.Settings> e) {
+                    return size() > CACHE_MAX;
+                }
+            });
 
     private PrivacyRepository() {}
 

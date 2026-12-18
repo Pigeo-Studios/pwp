@@ -38,6 +38,10 @@ public final class StaffData {
     public static final int ARGS_MAX = 2048;
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
 
+    /** Поля карточки core, которые видит только персонал с {@code PLAYER_PRIVATE} (как {@code PersonalFields} в core + логин). */
+    private static final java.util.List<String> PRIVATE_CARD_KEYS =
+            java.util.List.of("hwid", "last_ip", "ip", "email", "telegram_id", "discord_id", "login");
+
     private StaffData() {}
 
     private static CompletableFuture<JsonObject> done(JsonObject o) {
@@ -130,7 +134,11 @@ public final class StaffData {
                         JsonObject c = CoreApi.dataObject(card.join());
                         // core отвечает серверу по ключу (всё); игроку-персоналу — только по его правам
                         if (c != null && !canAc) c.remove("linked_accounts");
-                        if (c != null && !canPriv) c.remove("hwid");
+                        if (c != null && !canPriv) {
+                            // core отвечает серверу как владельцу — все личные поля и логин (половина учётных данных)
+                            // вырезаются здесь списком, а не поштучно: помощник без player.private их не получает
+                            for (String k : PRIVATE_CARD_KEYS) c.remove(k);
+                        }
                         o.add("card", c == null ? new JsonObject() : c);
                         o.add("punishments", arrayOf(pun.join()));
                         o.add("notes", arrayOf(notes.join()));

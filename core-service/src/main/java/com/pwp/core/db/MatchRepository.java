@@ -9,8 +9,9 @@ public class MatchRepository {
 
     public static long saveMatch(MatchResult match) throws SQLException {
         Connection c = DatabaseManager.getConnection();
-        c.setAutoCommit(false);
+        // setAutoCommit — внутри try: если он бросит, finally всё равно вернёт соединение в пул
         try {
+            c.setAutoCommit(false);
             PreparedStatement ps = c.prepareStatement(
                     "INSERT INTO match_history (map_name, mode, team_blue_score, team_red_score, " +
                             "winner, duration_seconds, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -67,11 +68,11 @@ public class MatchRepository {
             c.commit();
             return matchId;
         } catch (SQLException e) {
-            c.rollback();
+            // ошибка отката не затирает исходную, а close() ниже вызывается всегда — иначе слот пула терялся
+            DatabaseManager.rollbackQuietly(c, e);
             throw e;
         } finally {
-            c.setAutoCommit(true);
-            c.close();
+            DatabaseManager.closeTx(c);
         }
     }
 

@@ -39,6 +39,11 @@ public class ClientSkinManager {
         }
     }
 
+    /** Выход с сервера: назначения прошлого матча не переносятся (и не копятся по всем увиденным игрокам). */
+    public static void clear() {
+        skinAssignments.clear();
+    }
+
     public static void handlePacket(PacketSyncPlayerSkin msg) {
         setSkin(msg.playerUUID, msg.faction, msg.kitName);
     }

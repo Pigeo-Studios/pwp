@@ -82,6 +82,20 @@ class PrivacyCoreTest {
     }
 
     @Test
+    void closedOnlineHidesLastJoin() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("nickname", "Owner");
+        m.put("lastJoin", "2026-12-18");
+        Privacy.Settings s = Privacy.DEFAULT.with(Privacy.Field.ONLINE, Privacy.Audience.NOBODY);
+        Map<String, Object> self = new LinkedHashMap<>(m);
+        PublicController.hideDetails(self, s, Privacy.Relation.SELF);
+        assertEquals("2026-12-18", self.get("lastJoin"));
+        PublicController.hideDetails(m, s, Privacy.Relation.STRANGER);
+        assertFalse(m.containsKey("lastJoin"));
+        assertFalse(m.containsKey("hidden")); // профиль открыт — подробности на месте
+    }
+
+    @Test
     void gameAndLauncherProfileHidden() {
         settings.put(OWNER, Privacy.DEFAULT.with(Privacy.Field.PROFILE, Privacy.Audience.CIRCLE));
         PlayerProfile full = new PlayerProfile();

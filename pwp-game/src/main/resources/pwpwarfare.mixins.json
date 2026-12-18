@@ -17,7 +17,9 @@
      "BotAdvancementsMixin",
      "PlayerAdvancementsAccessor",
      "DamageModifierCompatMixin",
-     "ExplosionAccessor"
+     "ExplosionAccessor",
+     "LivingEntityHealthAccessor",
+     "EnemyHealthMaskMixin"
   ],
   "client": [
      "PlayerModelMixin",
