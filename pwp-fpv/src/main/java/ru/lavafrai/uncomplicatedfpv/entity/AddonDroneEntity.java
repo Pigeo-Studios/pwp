@@ -318,6 +318,96 @@ public abstract class AddonDroneEntity extends DroneEntity {
         return getCurrentItem();
     }
 
+    /** Итог {@link #autoLinkMonitor}. */
+    public enum MonitorLink {
+        /** Монитор привязан (или уже был привязан к этому дрону). */
+        LINKED,
+        /** Монитора в инвентаре нет. */
+        NO_MONITOR,
+        /** Мониторы есть, но все заняты: в руках включён или привязан к другому дрону в воздухе. */
+        MONITOR_BUSY,
+        /** Дроном уже управляет другой игрок. */
+        DRONE_BUSY
+    }
+
+    /**
+     * PWP: привязать монитор SBW из инвентаря игрока к этому дрону без ПКМ монитором по дрону. Раньше после каждой
+     * установки монитор надо было подключать руками, а монитор, оставшийся привязанным к погибшему дрону, отказывал
+     * («уже привязан») — приходилось отвязывать. Выбор: свободный монитор → привязанный к дрону, которого больше нет →
+     * привязанный к дрону, что стоит на земле (тот отвязывается). Включённый монитор и дрон в воздухе не трогаем.
+     */
+    @NotNull
+    public MonitorLink autoLinkMonitor(@NotNull ServerPlayer player) {
+        if (!(level() instanceof ServerLevel server)) return MonitorLink.DRONE_BUSY;
+        String controller = entityData.get(DroneEntity.CONTROLLER);
+        if (entityData.get(DroneEntity.LINKED)
+                && isPlayerId(controller)
+                && !player.getStringUUID().equals(controller)) {
+            return MonitorLink.DRONE_BUSY;
+        }
+        Item monitorItem = com.atsuishio.superbwarfare.init.ModItems.MONITOR.get();
+        String selfId = getStringUUID();
+        ItemStack best = null;
+        DroneEntity bestPrevious = null;
+        int bestRank = Integer.MAX_VALUE;
+        boolean anyMonitor = false;
+        List<ItemStack> stacks = new java.util.ArrayList<>(player.getInventory().items);
+        stacks.addAll(player.getInventory().offhand);
+        for (ItemStack stack : stacks) {
+            if (stack.isEmpty() || !stack.is(monitorItem)) continue;
+            anyMonitor = true;
+            CompoundTag tag = stack.getTag();
+            if (tag != null && tag.getBoolean("Using")) continue;
+            boolean linked = tag != null && tag.getBoolean("Linked");
+            String linkedId = linked ? tag.getString("LinkedDrone") : "";
+            if (linked && selfId.equals(linkedId)) {
+                setControllerLink(player);
+                return MonitorLink.LINKED;
+            }
+            int rank;
+            DroneEntity previous = null;
+            if (!linked) {
+                rank = 0;
+            } else if (!(findServerDrone(server, linkedId) instanceof DroneEntity other) || other.isRemoved()) {
+                rank = 1;
+            } else if (other.onGround()) {
+                rank = 2;
+                previous = other;
+            } else {
+                continue; // привязан к дрону в воздухе — не отбираем
+            }
+            if (rank < bestRank) {
+                bestRank = rank;
+                best = stack;
+                bestPrevious = previous;
+            }
+        }
+        if (best == null) return anyMonitor ? MonitorLink.MONITOR_BUSY : MonitorLink.NO_MONITOR;
+        if (bestPrevious != null) {
+            bestPrevious.getEntityData().set(DroneEntity.LINKED, false);
+            bestPrevious.getEntityData().set(DroneEntity.CONTROLLER, "none");
+        }
+        best.getOrCreateTag().putBoolean("Using", false);
+        com.atsuishio.superbwarfare.item.misc.MonitorItem.link(best, selfId);
+        setControllerLink(player);
+        return MonitorLink.LINKED;
+    }
+
+    private void setControllerLink(ServerPlayer player) {
+        entityData.set(DroneEntity.LINKED, true);
+        entityData.set(DroneEntity.CONTROLLER, player.getStringUUID());
+    }
+
+    @Nullable
+    private static Entity findServerDrone(ServerLevel server, String id) {
+        if (id == null || id.length() != 36) return null;
+        try {
+            return server.getEntity(UUID.fromString(id));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     /** Зарядить подвес штатной логикой SBW (через служебного игрока), как будто игрок ткнул дрон предметом. */
     public void quickLoadAttachment(@NotNull ItemStack stack) {
         if (!(level() instanceof ServerLevel server) || stack.isEmpty()) return;

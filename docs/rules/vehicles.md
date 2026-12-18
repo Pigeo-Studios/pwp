@@ -27,6 +27,9 @@
   мод. Дальность/сигнал — `uncomplicatedfpv-server.toml` (`link_range_blocks` — где связь рвётся в поле), вертикаль —
   `VerticalFlight`, батарея OSD — `BatteryModel` (тесты `gradlew :pwp-fpv:test`); монитор SBW и HUD — `MonitorViewHandler`.
   Обрыв картинки (гибель дрона/потеря связи: застывший кадр, снег) — `FeedLossEffect` (OSD зовёт `capture` каждый кадр).
+  Установка дрона — `DroneDeploymentEvents` (точка — у клика, на первой опоре; по готовности монитор привязывается сам —
+  `DroneCompat.autoLinkMonitor`); Shift+ПКМ по упавшему дрону противника без связи — трофей (`tryCaptureEnemyDrone`),
+  свой/союзный по-прежнему не разбирается. OSD FPV — `FpvTelemetryHudRenderer` + `OsdFormat` (Betaflight, латиница).
   SBW в модуле — через `fg.deobf` из `Pwpfiles/mods` (по SRG-jar не компилируется `super` у переопределений SBW).
 - Камера дрона дальше своих чанков — аддон `sbw_mavic_extender` (переносит центр прогруза клиента на дрон); чанки
   оператора на выходе бережёт `MavicChunkReturnMixin` + `DroneViewChunks` — обновляешь аддон, проверь его методы

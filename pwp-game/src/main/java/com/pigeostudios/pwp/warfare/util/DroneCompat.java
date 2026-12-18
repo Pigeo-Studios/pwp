@@ -33,6 +33,17 @@ public final class DroneCompat {
         return false;
     }
 
+    /**
+     * Привязать монитор из инвентаря к дрону сам (без ПКМ монитором). Итог — имя
+     * {@code AddonDroneEntity.MonitorLink}: LINKED, NO_MONITOR, MONITOR_BUSY, DRONE_BUSY; не дрон мода — NO_MONITOR.
+     */
+    public static String autoLinkMonitor(Entity drone, net.minecraft.server.level.ServerPlayer player) {
+        if (drone instanceof ru.lavafrai.uncomplicatedfpv.entity.AddonDroneEntity addon) {
+            return addon.autoLinkMonitor(player).name();
+        }
+        return "NO_MONITOR";
+    }
+
     /** Принудительный обрыв связи: монитор дисконнектится, дрон в fail-safe. */
     public static void forceSignalLoss(Entity drone) {
         if (drone instanceof ru.lavafrai.uncomplicatedfpv.entity.AddonDroneEntity addon) {

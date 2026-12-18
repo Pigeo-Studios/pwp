@@ -28,7 +28,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -214,16 +213,21 @@ public class DroneDeploymentEvents {
         // Спавн дрона в точке установки (на земле).
         EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation(droneId));
         if (type == null) return;
-        Entity drone = type.create(level);
-        if (drone == null) return;
 
+        // Точка — там, куда кликнул игрок, на первой опоре под ней. Раньше бралась верхушка карты высот колонки:
+        // под крышей, навесом или деревом дрон появлялся НА крыше/листве, а на открытом месте — в блоке над землёй.
         double x = placePos.getX() + 0.5;
         double z = placePos.getZ() + 0.5;
-        int height = level.getHeightmapPos(
-                        Heightmap.Types.MOTION_BLOCKING, new BlockPos((int) x, placePos.getY(), (int) z))
-                .getY();
-        double y = height + 1.0;
-        if (y < placePos.getY()) y = placePos.getY() + 0.1;
+        double y = groundY(level, placePos);
+        if (!level.noCollision(type.getDimensions().makeBoundingBox(x, y, z))) {
+            player.displayClientMessage(
+                    net.minecraft.network.chat.Component.translatable("pwpwarfare.msg.drone.no_space")
+                            .withStyle(net.minecraft.ChatFormatting.RED),
+                    true);
+            return;
+        }
+        Entity drone = type.create(level);
+        if (drone == null) return;
         drone.setPos(x, y, z);
         drone.setYRot(player.getYRot() + 180.0F);
 
@@ -430,10 +434,34 @@ public class DroneDeploymentEvents {
                 1.0F);
 
         sendDeployState(player, false, 1.0F, 0, 0, 0, "", 0);
+        // Монитор подключается сам (раньше — ПКМ монитором по дрону после каждой установки).
+        String link = com.pigeostudios.pwp.warfare.util.DroneCompat.autoLinkMonitor(drone, player);
+        String readyKey =
+                switch (link) {
+                    case "LINKED" -> "pwpwarfare.msg.drone.ready_linked";
+                    case "MONITOR_BUSY" -> "pwpwarfare.msg.drone.ready_monitor_busy";
+                    default -> "pwpwarfare.msg.drone.ready";
+                };
+        if ("LINKED".equals(link)) {
+            player.playNotifySound(SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.PLAYERS, 0.6F, 1.8F);
+        }
         player.displayClientMessage(
-                net.minecraft.network.chat.Component.translatable("pwpwarfare.msg.drone.ready")
+                net.minecraft.network.chat.Component.translatable(readyKey)
                         .withStyle(net.minecraft.ChatFormatting.GREEN),
                 true);
+    }
+
+    /** Высота опоры под точкой клика (до 4 блоков вниз): верх формы столкновения первого твёрдого блока. */
+    private static double groundY(ServerLevel level, BlockPos placePos) {
+        BlockPos.MutableBlockPos p = placePos.mutable();
+        for (int i = 0; i < 4 && p.getY() > level.getMinBuildHeight(); i++) {
+            BlockPos below = p.below();
+            if (!level.getBlockState(below).getCollisionShape(level, below).isEmpty()) break;
+            p.move(net.minecraft.core.Direction.DOWN);
+        }
+        BlockPos below = p.below();
+        var shape = level.getBlockState(below).getCollisionShape(level, below);
+        return shape.isEmpty() ? p.getY() : below.getY() + shape.max(net.minecraft.core.Direction.Axis.Y);
     }
 
     // ===== Боезапас и энергия при спавне =====
@@ -480,10 +508,17 @@ public class DroneDeploymentEvents {
         ResourceLocation eid = ForgeRegistries.ENTITY_TYPES.getKey(target.getType());
         if (eid == null || !DRONE_ITEMS.contains(eid.toString())) return;
 
-        // Снифт + пустая рука = штатный разбор UFPV с возвратом предмета — запрещён.
+        // Снифт + пустая рука = штатный разбор UFPV с возвратом предмета — запрещён. Исключение — трофей: упавший
+        // и уцелевший дрон противника без связи можно забрать (предмет дрона себе, у противника он пропадает).
         if (player.isShiftKeyDown() && player.getMainHandItem().isEmpty()) {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
+            if (!event.getLevel().isClientSide
+                    && player instanceof ServerPlayer sp
+                    && event.getLevel() instanceof ServerLevel sl
+                    && tryCaptureEnemyDrone(sp, sl, target, eid.toString())) {
+                return;
+            }
             if (!event.getLevel().isClientSide && player instanceof ServerPlayer sp) {
                 sp.displayClientMessage(
                         net.minecraft.network.chat.Component.translatable("pwpwarfare.msg.drone.no_dismantle")
@@ -519,6 +554,56 @@ public class DroneDeploymentEvents {
                 startReload(sp, sl, target);
             }
         }
+    }
+
+    /**
+     * Трофей: дрон чужой команды, установленный, на земле и без связи (оператор не держит монитор привязанным) —
+     * игрок забирает предмет дрона, мониторы противника отвязываются, владелец узнаёт о потере. {@code false} — это
+     * не чужой дрон (свой/союзный разбирать по-прежнему нельзя).
+     */
+    private static boolean tryCaptureEnemyDrone(ServerPlayer player, ServerLevel level, Entity drone, String droneId) {
+        if (player.isSpectator() || !player.isAlive()) return false;
+        if (WarfareData.of(drone).getBoolean(E_DEPLOYING)) return false;
+        String droneTeam = WarfareData.of(drone).getString(E_TEAM);
+        String playerTeam = player.getTeam() != null ? player.getTeam().getName() : "NONE";
+        if (droneTeam == null || droneTeam.isEmpty() || "NONE".equals(droneTeam) || droneTeam.equals(playerTeam)) {
+            return false;
+        }
+        if (isDroneControlled(drone) || !drone.onGround()) {
+            player.displayClientMessage(
+                    net.minecraft.network.chat.Component.translatable("pwpwarfare.msg.drone.capture_linked")
+                            .withStyle(net.minecraft.ChatFormatting.RED),
+                    true);
+            return true;
+        }
+        Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(droneId));
+        if (item == null) return false;
+        ServerPlayer owner = findOwner(level, drone);
+        com.pigeostudios.pwp.warfare.util.DroneCompat.forceSignalLoss(drone);
+        drone.remove(Entity.RemovalReason.DISCARDED);
+        ItemStack trophy = new ItemStack(item, 1);
+        if (!player.addItem(trophy)) player.drop(trophy, false);
+        level.playSound(
+                null,
+                drone.getX(),
+                drone.getY(),
+                drone.getZ(),
+                SoundEvents.ITEM_PICKUP,
+                SoundSource.PLAYERS,
+                0.8F,
+                0.8F);
+        player.displayClientMessage(
+                net.minecraft.network.chat.Component.translatable("pwpwarfare.msg.drone.captured")
+                        .withStyle(net.minecraft.ChatFormatting.GREEN),
+                true);
+        if (owner != null) {
+            owner.displayClientMessage(
+                    net.minecraft.network.chat.Component.translatable("pwpwarfare.msg.drone.captured_by_enemy")
+                            .withStyle(net.minecraft.ChatFormatting.RED),
+                    true);
+            sendDeployState(owner, false, 0.0F, 0, 0, 0, "", 0);
+        }
+        return true;
     }
 
     // ===== Перезарядка мавика (дрон-подсумок) =====
