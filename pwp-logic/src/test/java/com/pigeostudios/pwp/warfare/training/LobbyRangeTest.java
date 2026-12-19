@@ -175,18 +175,54 @@ class LobbyRangeTest {
 
     @Test
     void hullsDownRangeBehindFireLineWithBerms() {
-        List<Spec> hulls = LobbyRange.hullTargets();
+        List<Spec> hulls = LobbyRange.hullTargets().stream()
+                .filter(h -> h.kind() == RangeTargets.Kind.HULL)
+                .toList();
         assertEquals(LobbyRange.HULLS.length, hulls.size());
         for (int i = 0; i < hulls.size(); i++) {
             Spec h = hulls.get(i);
-            assertEquals(RangeTargets.Kind.HULL, h.kind());
             double d = LobbyRange.TANK_FIRE_Z - h.z();
-            assertTrue(d >= 99 && d <= 201, "100–200 м от рубежа: " + d);
+            assertTrue(d >= 74 && d <= 201, "75–200 м от рубежа: " + d);
             int x = (int) Math.floor(h.x()), z = (int) Math.floor(h.z());
             assertEquals(Material.AIR, R.materialAt(x, G + 2, z), "корпус стоит на свободной земле");
             assertEquals(Material.BERM, R.materialAt(x, G + 3, z - 6), "вал за корпусом");
             assertTrue(LobbyRange.inTankZone(h.x(), h.z()));
         }
+    }
+
+    @Test
+    void layoutsFillEverySlotAndKeepAircraftOverField() {
+        for (LobbyRange.Layout l : LobbyRange.Layout.values()) {
+            List<Spec> ts = LobbyRange.hullTargets(l);
+            List<Spec> ground =
+                    ts.stream().filter(t -> t.kind() == RangeTargets.Kind.HULL).toList();
+            assertEquals(LobbyRange.HULLS.length, ground.size(), l + ": корпус на каждом месте");
+            for (int i = 0; i < ground.size(); i++) {
+                assertFalse(ground.get(i).vehicle().isBlank(), l + ": вид машины на месте " + i);
+                assertEquals(LobbyRange.hullTargets().get(i).x(), ground.get(i).x(), "места у всех раскладок одни");
+                assertEquals(LobbyRange.hullTargets().get(i).z(), ground.get(i).z());
+            }
+            for (Spec a : ts) {
+                if (a.kind() != RangeTargets.Kind.AIR) continue;
+                assertTrue(com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.isAir(a.vehicle()), l + ": " + a);
+                assertTrue(a.height() > LobbyRange.CLEAR_HEIGHT, "выше расчищенного поля и валов: " + a.height());
+                // весь путь — над огневой частью (там чанки держатся, на хаб не залетает)
+                for (double[] at : new double[][] {{a.x(), a.z()}, {a.x2(), a.z2()}}) {
+                    assertTrue(at[0] >= LobbyRange.tankFireMinX() && at[0] <= LobbyRange.tankFireMaxX() + 1, l + ": x");
+                    assertTrue(at[1] < LobbyRange.TANK_FIRE_Z - 50 && at[1] >= LobbyRange.tankMinZ(), l + ": z");
+                }
+            }
+        }
+        assertTrue(
+                LobbyRange.hullTargets(LobbyRange.Layout.AIR).stream()
+                                .filter(t -> t.kind() == RangeTargets.Kind.AIR)
+                                .count()
+                        >= 3,
+                "в «Авиации» — вертолёты и самолёт");
+        assertTrue(LobbyRange.hullTargets(LobbyRange.Layout.AIR).stream()
+                .anyMatch(t -> t.kind() == RangeTargets.Kind.AIR && t.moves()));
+        assertEquals(LobbyRange.Layout.LIGHT, LobbyRange.Layout.parse(" light "));
+        assertNull(LobbyRange.Layout.parse("nope"));
     }
 
     @Test
@@ -390,7 +426,7 @@ class LobbyRangeTest {
 
     private static List<Spec> all() {
         List<Spec> out = new java.util.ArrayList<>(LobbyRange.infantryTargets());
-        out.addAll(LobbyRange.hullTargets());
+        for (LobbyRange.Layout l : LobbyRange.Layout.values()) out.addAll(LobbyRange.hullTargets(l));
         return out;
     }
 

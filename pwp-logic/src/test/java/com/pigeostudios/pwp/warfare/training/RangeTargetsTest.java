@@ -27,6 +27,20 @@ class RangeTargetsTest {
     }
 
     @Test
+    void airTargetHoversOrShuttlesAboveGround() {
+        Spec hover = Spec.air(3, 4, 3, 4, 1, "HELI_TRANSPORT", 90F, 30);
+        assertEquals(Kind.AIR, hover.kind());
+        assertFalse(hover.moves());
+        assertArrayEquals(new double[] {3, 4}, RangeTargets.positionAt(hover, 999), 1e-9);
+        assertEquals(30, hover.height());
+        Spec pass = Spec.air(0, 0, 40, 0, 4, "CAS_FIGHTER", 0F, 2);
+        assertTrue(pass.moves());
+        assertArrayEquals(new double[] {20, 0}, RangeTargets.positionAt(pass, 100), 1e-9);
+        assertEquals(RangeTargets.MIN_AIR_HEIGHT, pass.height(), "ниже нельзя — винты в земле");
+        assertEquals(0, Spec.hull(0, 0, "TANK", 0F).height(), "корпус стоит на земле");
+    }
+
+    @Test
     void speedClamped() {
         assertEquals(RangeTargets.MAX_SPEED, Spec.moving(0, 0, 1, 0, 999).speed());
         assertEquals(RangeTargets.DEFAULT_SPEED, Spec.moving(0, 0, 1, 0, 0).speed());

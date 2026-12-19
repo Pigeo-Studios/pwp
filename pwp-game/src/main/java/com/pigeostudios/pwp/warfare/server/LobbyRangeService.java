@@ -10,6 +10,7 @@ import com.pigeostudios.pwp.warfare.events.VehicleLossEvents;
 import com.pigeostudios.pwp.warfare.network.KitAccess;
 import com.pigeostudios.pwp.warfare.network.ResupplyHandler;
 import com.pigeostudios.pwp.warfare.training.LobbyRange;
+import com.pigeostudios.pwp.warfare.util.DamageOwner;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.core.CoreApi;
 import com.pwp.api.lobby.LobbyActions;
@@ -38,6 +39,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -52,9 +54,11 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.level.ExplosionEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.loading.FMLEnvironment;
@@ -111,10 +115,16 @@ public final class LobbyRangeService {
     private static long repairAt;
     /** Фракция → кит → снаряжение (порядок — как отдаёт core). */
     private static final Map<String, Map<String, WarfareWorldData.KitInfo>> KITS = new LinkedHashMap<>();
-    /** Фракция → машина пула (только наземные) → данные. */
+    /** Фракция → машина пула (только наземные, их берут на площадку) → данные. */
     private static final Map<String, Map<String, FactionVehicleData>> VEHICLES = new LinkedHashMap<>();
-    /** Все наземные машины всех фракций («фракция/имя») — корпуса-мишени. */
+    /** Все машины всех фракций («фракция/имя»), и авиация, — мишени танкодрома. */
     private static final Map<String, FactionVehicleData> HULL_POOL = new LinkedHashMap<>();
+    /** Раскладка мишеней танкодрома — одна на всех, меняют в карточке. */
+    private static LobbyRange.Layout layout = LobbyRange.Layout.MIXED;
+    /** Сменить раскладку снова можно с этой метки (тики сервера): не перещёлкивать мишени друг у друга. */
+    private static long layoutUntil;
+    /** Между сменами раскладки мишеней. */
+    private static final long LAYOUT_COOLDOWN_TICKS = 20L * 10;
     /** Игрок → его машина на танкодроме. */
     private static final Map<UUID, Owned> OWNED = new HashMap<>();
 
@@ -195,6 +205,8 @@ public final class LobbyRangeService {
         KITS.clear();
         VEHICLES.clear();
         HULL_POOL.clear();
+        layout = LobbyRange.Layout.MIXED;
+        layoutUntil = 0;
         OWNED.clear();
         MOVE_COOLDOWN.clear();
         COOLDOWN.clear();
@@ -341,6 +353,32 @@ public final class LobbyRangeService {
         if (isVehicle(e.getEntity()) && !tracked(e.getEntity().getUUID())) e.setCanceled(true);
     }
 
+    /**
+     * В лобби игрок игрока не ранит (pvp на лобби включён ради дуэлей): кит со стрельбища в хабе не убивает. Бой —
+     * только в «Дуэлях» ({@link DuelService#onAttack} решает за дуэлянтов раньше, с {@code HIGHEST}). Свои гранаты,
+     * падение, мишени и техника — как были.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onAttack(LivingAttackEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer v) || !active()) return;
+        ServerPlayer c = culprit(e.getSource(), v);
+        if (c == null || c == v || DuelService.inDuel(v) || DuelService.inDuel(c)) return;
+        e.setCanceled(true);
+        PlayerFeedback.deny(c, "pwpwarfare.lobby_range.no_pvp");
+    }
+
+    /** Кто из игроков ранит: стрелок, хозяин заряда или водитель машины (наезд, снаряд без хозяина). */
+    private static ServerPlayer culprit(DamageSource src, ServerPlayer v) {
+        ServerPlayer c = DamageOwner.of(src, v.server);
+        if (c != null) return c;
+        Entity by = src.getEntity() != null ? src.getEntity() : src.getDirectEntity();
+        if (by == null || by instanceof ServerPlayer) return null;
+        Entity root = by.getRootVehicle();
+        if (root.getControllingPassenger() instanceof ServerPlayer d) return d;
+        for (Entity pass : root.getIndirectPassengers()) if (pass instanceof ServerPlayer d) return d;
+        return null;
+    }
+
     /** Гранаты и трубы на стрельбище блоки лобби не ломают. */
     @SubscribeEvent
     public static void onDetonate(ExplosionEvent.Detonate e) {
@@ -406,7 +444,13 @@ public final class LobbyRangeService {
             KITS.clear();
             KITS.putAll(kits);
             VEHICLES.clear();
-            VEHICLES.putAll(got.vehicles());
+            got.vehicles().forEach((f, m) -> {
+                Map<String, FactionVehicleData> g = new LinkedHashMap<>();
+                m.forEach((name, v) -> {
+                    if (isGround(v)) g.put(name, v);
+                });
+                if (!g.isEmpty()) VEHICLES.put(f, g);
+            });
             HULL_POOL.clear();
             got.vehicles().forEach((f, m) -> m.forEach((name, v) -> HULL_POOL.put(f + "/" + name, v)));
             attempts = 0;
@@ -510,7 +554,7 @@ public final class LobbyRangeService {
                                             parse(kitCalls.get(i).join());
                                     if (!k.isEmpty()) kits.put(f, k);
                                     Map<String, FactionVehicleData> g =
-                                            groundVehicles(vehCalls.get(i).join());
+                                            poolVehicles(vehCalls.get(i).join());
                                     if (!g.isEmpty()) veh.put(f, g);
                                 }
                                 return new Loaded(kits, veh);
@@ -522,20 +566,24 @@ public final class LobbyRangeService {
                 });
     }
 
-    /** Наземные машины пула (вертолётам на плоском лобби тесно, а летать над хабом нельзя). */
-    private static Map<String, FactionVehicleData> groundVehicles(JsonObject response) {
+    /** Машины пула с сущностью, и авиация (она — только мишени: см. {@link #isGround}). */
+    private static Map<String, FactionVehicleData> poolVehicles(JsonObject response) {
         Map<String, FactionVehicleData> out = new LinkedHashMap<>();
         try {
             for (var e : WarfareWorldData.parseFactionVehicles("BLUE", response).entrySet()) {
                 FactionVehicleData v = e.getValue();
                 if (v.vehicleId == null || v.vehicleId.isBlank()) continue;
-                if (com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.isAir(v.category)) continue;
                 out.put(e.getKey(), v);
             }
         } catch (RuntimeException ex) {
             com.pwp.api.util.LogOnce.warn(LOG, "LobbyRange:veh", "Стрельбище лобби: пул техники не разобран", ex);
         }
         return out;
+    }
+
+    /** Машину берут на площадку только наземную: вертолётам на плоском лобби тесно, а летать над хабом нельзя. */
+    private static boolean isGround(FactionVehicleData v) {
+        return !com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.isAir(v.category);
     }
 
     private static Map<String, WarfareWorldData.KitInfo> parse(JsonObject response) {
@@ -562,6 +610,7 @@ public final class LobbyRangeService {
         Owned own = OWNED.get(p.getUUID());
         o.addProperty("myVehicle", own == null ? "" : own.name);
         o.addProperty("pads", LobbyRange.PAD_COUNT);
+        o.addProperty("layout", layout.name());
         o.addProperty("padsBusy", OWNED.size());
         JsonArray factions = new JsonArray();
         for (var f : KITS.entrySet()) {
@@ -718,9 +767,47 @@ public final class LobbyRangeService {
         return false;
     }
 
-    /** Корпус-мишень нужного вида из пулов всех фракций (пусто — любой наземный); пулы не загружены — null. */
-    static FactionVehicleData hullFor(String category) {
-        return HULL_POOL.isEmpty() ? null : RangeService.pickHull(HULL_POOL, category == null ? "" : category);
+    /**
+     * Мишень нужного вида из пулов всех фракций (пусто — любая наземная), {@code variant}-я из подходящих — каждая
+     * новая мишень на месте другая; пулы не загружены — null.
+     */
+    static FactionVehicleData hullFor(String category, int variant) {
+        return HULL_POOL.isEmpty() ? null : RangeService.pickHull(HULL_POOL, category == null ? "" : category, variant);
+    }
+
+    /** Раскладка мишеней танкодрома сейчас. */
+    static LobbyRange.Layout layout() {
+        return layout;
+    }
+
+    /**
+     * Сменить раскладку мишеней танкодрома (карточка «Стрельбище»): одна на всех, между сменами —
+     * {@link #LAYOUT_COOLDOWN_TICKS}. Кто на танкодроме — видят строку, кто и на что сменил.
+     */
+    static void setLayout(ServerPlayer p, LobbyRange.Layout next) {
+        if (!active() || plan == null) {
+            PlayerFeedback.deny(p, "pwpwarfare.lobby_range.lobby_only");
+            return;
+        }
+        if (p.isSpectator() || DuelService.denyInDuel(p)) return;
+        Component name = Component.translatable(
+                "gui.pwpwarfare.lobby_range.layout." + next.name().toLowerCase(java.util.Locale.ROOT));
+        if (next == layout) {
+            PlayerFeedback.info(p, "pwpwarfare.lobby_range.layout_same", name);
+            return;
+        }
+        long now = GameClock.serverTicks(p.getServer());
+        if (now < layoutUntil) {
+            PlayerFeedback.deny(p, "pwpwarfare.lobby_range.layout_wait", (layoutUntil - now + 19) / 20);
+            return;
+        }
+        layoutUntil = now + LAYOUT_COOLDOWN_TICKS;
+        layout = next;
+        RangeService.setLobbyLayout(p.serverLevel(), next);
+        for (ServerPlayer o : p.getServer().getPlayerList().getPlayers()) {
+            if (o != p && plan.zoneAt(o.getBlockX(), o.getBlockZ()) != LobbyRange.Zone.TANKS) continue;
+            PlayerFeedback.info(o, "pwpwarfare.lobby_range.layout_set", name, p.getDisplayName());
+        }
     }
 
     /**

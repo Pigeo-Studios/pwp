@@ -52,7 +52,8 @@ import org.slf4j.LoggerFactory;
  *       арены, чья, какие киты, «Войти»; переключатель «Принимать приглашения»;
  *   <li><b>создаю / хозяин</b> — настройки комнаты слева (имя, арена с превью справа, «Другая планировка» для
  *       «Случайной», кит хозяина и кит соперника или одинаковые, серия, время раунда, «Открытая / По приглашению»),
- *       игроки лобби с «Позвать», «Сохранить», «Закрыть комнату»;
+ *       «Позвать игрока» — поиск по нику и игроки лобби с «Позвать» (хозяин в это время ждёт на арене),
+ *       «Сохранить», «Закрыть комнату»;
  *   <li><b>соперник в чужой</b> — что за комната и «Выйти»; <b>в бою</b> — счёт и «Сдаться».
  * </ul>
  *
@@ -106,6 +107,11 @@ public class DuelScreen extends Screen {
     private int seenVersion = -1;
     private UIScrollArea list;
     private UITextField nameField;
+    /** Поиск игрока у хозяина (помнится между перестройками экрана). */
+    private static String search = "";
+    /** Что сказать на месте пустого списка игроков (null — список не пуст). */
+    private Component playersEmpty;
+
     private Rect leftRect = Rect.of(0, 0, 0, 0);
     private Rect rightRect = Rect.of(0, 0, 0, 0);
     private Rect previewRect = Rect.of(0, 0, 0, 0);
@@ -277,6 +283,7 @@ public class DuelScreen extends Screen {
         kitBLabel = null;
         list = null;
         nameField = null;
+        playersEmpty = null;
         seenVersion = version;
         Fit.Density d = PWPChrome.density(width, height);
         int m = d == Fit.Density.COMPACT ? Spacing.SM : PWPChrome.margin(width);
@@ -445,14 +452,56 @@ public class DuelScreen extends Screen {
                         i -> DRAFT.open = i == 0))
                 .setBounds(Rect.of(fx, y, fw, ROW_H));
         kitBRow.forEach(wg -> wg.setVisible(!DRAFT.same));
-        // справа: превью арены; у хозяина под ним — кого позвать
-        int ph = host ? Math.min(rightRect.w(), rightRect.h() / 2) : Math.min(rightRect.w(), rightRect.h());
+        // справа: превью арены; у хозяина под ним — «Позвать игрока»: поиск по нику и игроки лобби
+        int ph = host ? Math.min(rightRect.w(), rightRect.h() * 2 / 5) : Math.min(rightRect.w(), rightRect.h());
         previewRect = Rect.of(rightRect.x() + (rightRect.w() - ph) / 2, rightRect.y(), ph, ph);
         if (host) {
-            int ly = previewRect.bottom() + Spacing.SM + font.lineHeight + 4;
+            int ty = previewRect.bottom() + Spacing.SM + font.lineHeight + Spacing.SM;
+            labels.add(new Label(
+                    Rect.of(rightRect.x(), ty, rightRect.w(), font.lineHeight + 2),
+                    Component.translatable(K + "invite_title")));
+            int sy = ty + font.lineHeight + 4;
+            Component inv = Component.translatable(K + "invite");
+            int ibw = Math.min(bw(inv, 70), rightRect.w() / 3);
+            UITextField sf = layer.add(new UITextField(Component.translatable(K + "search_hint"), 16));
+            sf.value(search)
+                    .responder(v -> {
+                        search = v;
+                        refresh();
+                    })
+                    .onEnter(this::inviteSearched);
+            sf.setBounds(Rect.of(rightRect.x(), sy, rightRect.w() - ibw - Spacing.XS, ROW_H));
+            layer.add(new UIButton(inv, this::inviteSearched)
+                            .style(UIButton.Style.ACCENT)
+                            .icon(UIIcon.PLAY))
+                    .setBounds(Rect.of(rightRect.right() - ibw, sy, ibw, ROW_H));
+            int ly = sy + ROW_H + Spacing.XS;
             list = layer.add(new UIScrollArea());
             list.setBounds(Rect.of(rightRect.x(), ly, rightRect.w(), Math.max(0, rightRect.bottom() - ly)));
         }
+    }
+
+    /** Игроки лобби под поиском: ник содержит строку поиска (без регистра). */
+    private static List<JsonObject> searchedPlayers() {
+        String q = search.trim().toLowerCase(java.util.Locale.ROOT);
+        List<JsonObject> out = new ArrayList<>();
+        for (JsonObject p : array(data, "players"))
+            if (q.isEmpty() || str(p, "name").toLowerCase(java.util.Locale.ROOT).contains(q)) out.add(p);
+        return out;
+    }
+
+    /**
+     * «Позвать» у поиска: ник совпал целиком — его; найден один — его; иначе — как введено (сервер скажет, если такого
+     * нет).
+     */
+    private void inviteSearched() {
+        String q = search.trim();
+        if (q.isEmpty()) return;
+        List<JsonObject> found = searchedPlayers();
+        String target = q;
+        for (JsonObject p : found) if (str(p, "name").equalsIgnoreCase(q)) target = str(p, "name");
+        if (target.equals(q) && found.size() == 1) target = str(found.get(0), "name");
+        send(new DuelPackets.Invite(target));
     }
 
     private void row(int y, int labW, String key) {
@@ -551,14 +600,23 @@ public class DuelScreen extends Screen {
                 y += ROOM_H + Spacing.XS;
             }
         } else if (mode == Mode.HOST) {
-            for (JsonObject p : array(data, "players")) {
+            List<JsonObject> shown = searchedPlayers();
+            playersEmpty = !shown.isEmpty()
+                    ? null
+                    : array(data, "players").isEmpty()
+                            ? Component.translatable(K + "players_empty")
+                            : Component.translatable(K + "players_none");
+            Component inv = Component.translatable(K + "invite");
+            int ibw = Math.min(bw(inv, 70), w / 3);
+            for (JsonObject p : shown) {
                 String name = str(p, "name");
-                list.place(new PlayerRow(p), Rect.of(0, y, w, ROW_H));
+                list.place(new PlayerRow(p, ibw), Rect.of(0, y, w, ROW_H));
                 if (!flag(p, "busy") && flag(p, "accepting"))
                     list.place(
-                            new UIButton(Component.translatable(K + "invite"), () -> send(new DuelPackets.Invite(name)))
-                                    .style(UIButton.Style.DARK),
-                            Rect.of(w - 80, y, 80, ROW_H));
+                            new UIButton(inv, () -> send(new DuelPackets.Invite(name)))
+                                    .style(UIButton.Style.DARK)
+                                    .icon(UIIcon.PLAY),
+                            Rect.of(w - ibw, y, ibw, ROW_H));
                 y += ROW_H + 2;
             }
         }
@@ -652,7 +710,20 @@ public class DuelScreen extends Screen {
                             ? Component.translatable(K + "host_waiting")
                             : Component.translatable(K + "host_guest", guest);
                     g.drawString(
-                            font, st, rightRect.x(), previewRect.bottom() + Spacing.SM, PWPTheme.Colors.TEXT_PRIMARY);
+                            font,
+                            UIDraw.ellipsize(font, st, rightRect.w()),
+                            rightRect.x(),
+                            previewRect.bottom() + Spacing.SM,
+                            guest.isEmpty() ? PWPTheme.Colors.TEXT_ACCENT : PWPTheme.Colors.TEXT_PRIMARY);
+                    if (playersEmpty != null && list != null) {
+                        Rect lb = list.bounds();
+                        g.drawString(
+                                font,
+                                UIDraw.ellipsize(font, playersEmpty, lb.w() - Spacing.SM),
+                                lb.x() + Spacing.XS,
+                                lb.y() + Spacing.XS,
+                                PWPTheme.Colors.TEXT_SECONDARY);
+                    }
                     if (DRAFT.design != DuelDesign.byId(str(mine, "design"))
                             || DRAFT.seed
                                     != (mine != null && mine.has("seed")
@@ -956,13 +1027,15 @@ public class DuelScreen extends Screen {
         }
     }
 
-    /** Игрок лобби: ник и почему нельзя позвать. */
+    /** Игрок лобби: ник и почему нельзя позвать (справа, где у свободного кнопка шириной {@code buttonW}). */
     private final class PlayerRow extends UIWidget {
         private final JsonObject p;
+        private final int buttonW;
 
-        PlayerRow(JsonObject p) {
+        PlayerRow(JsonObject p, int buttonW) {
             super(0, 0, 0, 0);
             this.p = p;
+            this.buttonW = buttonW;
         }
 
         @Override
@@ -970,7 +1043,12 @@ public class DuelScreen extends Screen {
             Rect b = bounds();
             UIDraw.rect(g, b, PWPTheme.Colors.SURFACE);
             int y = b.y() + (b.h() - font.lineHeight) / 2 + 1;
-            g.drawString(font, str(p, "name"), b.x() + Spacing.SM, y, PWPTheme.Colors.TEXT_PRIMARY);
+            g.drawString(
+                    font,
+                    UIDraw.ellipsize(font, Component.literal(str(p, "name")), b.w() - buttonW - Spacing.SM * 2),
+                    b.x() + Spacing.SM,
+                    y,
+                    PWPTheme.Colors.TEXT_PRIMARY);
             Component why = flag(p, "inDuel")
                     ? Component.translatable(K + "player.in_duel")
                     : flag(p, "busy")

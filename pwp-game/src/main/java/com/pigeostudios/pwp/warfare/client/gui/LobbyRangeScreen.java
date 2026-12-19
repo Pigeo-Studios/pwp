@@ -131,7 +131,7 @@ public class LobbyRangeScreen extends Screen implements com.pwp.coreclient.ui.UI
     /** Превью без сети: игрок на танкодроме, три фракции, у одной — техника. */
     public static LobbyRangeScreen preview() {
         data = JsonParser.parseString("{\"active\":true,\"ready\":true,\"zone\":\"TANKS\",\"myVehicle\":\"Т-72Б3\","
-                        + "\"pads\":8,\"padsBusy\":3,\"factions\":["
+                        + "\"pads\":8,\"padsBusy\":3,\"layout\":\"AIR\",\"factions\":["
                         + "{\"id\":\"russia\",\"kits\":[{\"name\":\"Squad Leader\"},{\"name\":\"Rifleman\"},"
                         + "{\"name\":\"Medic\"},{\"name\":\"Automatic Rifleman\"},{\"name\":\"Grenadier\"},"
                         + "{\"name\":\"LAT\"},{\"name\":\"HAT\"},{\"name\":\"Marksman\"},{\"name\":\"Sapper\"},"
@@ -299,15 +299,21 @@ public class LobbyRangeScreen extends Screen implements com.pwp.coreclient.ui.UI
 
     /** Плитки сеткой: колонок — сколько влезает (2–6), высота — от высоты экрана. */
     private Rect[] grid(int count) {
+        return grid(count, 0);
+    }
+
+    /** Плитки сеткой ниже строки высотой {@code top} (строка «Мишени» на вкладке «Техника»). */
+    private Rect[] grid(int count, int top) {
         int gap = Spacing.XS;
         Rect box = area.bounds();
         int cols = Math.max(2, Math.min(6, (box.w() + gap) / (TILE_MIN_W + gap)));
         int th = tight ? TILE_H_TIGHT : TILE_H;
         int rows = (count + cols - 1) / cols;
-        int full = area.contentWidth(rows * (th + gap));
+        int full = area.contentWidth(top + rows * (th + gap));
         int cw = (full - gap * (cols - 1)) / cols;
         Rect[] out = new Rect[count];
-        for (int i = 0; i < count; i++) out[i] = Rect.of((i % cols) * (cw + gap), (i / cols) * (th + gap), cw, th);
+        for (int i = 0; i < count; i++)
+            out[i] = Rect.of((i % cols) * (cw + gap), top + (i / cols) * (th + gap), cw, th);
         return out;
     }
 
@@ -332,8 +338,9 @@ public class LobbyRangeScreen extends Screen implements com.pwp.coreclient.ui.UI
 
     private void layoutVehicles() {
         area.clear();
+        int top = layoutTargets();
         List<JsonObject> vs = list(currentFaction(), "vehicles");
-        Rect[] cells = grid(vs.size());
+        Rect[] cells = grid(vs.size(), top);
         String f = faction;
         for (int i = 0; i < vs.size(); i++) {
             JsonObject v = vs.get(i);
@@ -353,6 +360,62 @@ public class LobbyRangeScreen extends Screen implements com.pwp.coreclient.ui.UI
                             Component.translatable("gui.pwpwarfare.lobby_range.to_pad"),
                             () -> takeVehicle(f, name)),
                     cells[i]);
+        }
+    }
+
+    /**
+     * Строка над машинами: «Мишени:» и раскладка мишеней танкодрома (одна на всех) — смешанные, лёгкие, тяжёлые,
+     * авиация. Возвращает высоту строки с отступом (0 — сервер раскладку не прислал).
+     */
+    private int layoutTargets() {
+        if (data == null || !data.has("layout")) return 0;
+        LobbyRange.Layout[] all = LobbyRange.Layout.values();
+        List<Component> labels = new ArrayList<>();
+        for (LobbyRange.Layout l : all)
+            labels.add(Component.translatable(
+                    "gui.pwpwarfare.lobby_range.layout." + l.name().toLowerCase(java.util.Locale.ROOT)));
+        UISegmented seg = new UISegmented(
+                labels,
+                () -> {
+                    LobbyRange.Layout l = LobbyRange.Layout.parse(str(data, "layout"));
+                    return l == null ? 0 : l.ordinal();
+                },
+                i -> setLayout(all[i]));
+        int h = tight ? Spacing.BUTTON_SMALL_HEIGHT : Spacing.BUTTON_HEIGHT;
+        int w = area.contentWidth(1000);
+        Component cap = Component.translatable("gui.pwpwarfare.lobby_range.targets");
+        int capW = font.width(cap) + Spacing.SM;
+        int segW = Math.min(seg.preferredWidth(), w);
+        // подпись — если влезает рядом с переключателем целиком
+        boolean withCap = capW + segW <= w;
+        if (withCap) area.place(new Caption(cap), Rect.of(0, 0, capW, h));
+        area.place(seg, Rect.of(withCap ? capW : 0, 0, segW, h));
+        return h + Spacing.SM;
+    }
+
+    private void setLayout(LobbyRange.Layout l) {
+        if (preview) {
+            data.addProperty("layout", l.name());
+            return;
+        }
+        send(new LobbyRangePackets.SetLayout((byte) l.ordinal()));
+        // ответ с новой раскладкой (или прежней, если сервер отказал) — после пакета: порядок сохраняется
+        com.pwp.coreclient.network.PacketHandler.INSTANCE.sendToServer(new DataRequest(LobbyRangeService.TYPE, "{}"));
+    }
+
+    /** Подпись слева от переключателя, по центру строки. */
+    private final class Caption extends UIWidget {
+        private final Component text;
+
+        Caption(Component text) {
+            super(0, 0, 0, 0);
+            this.text = text;
+        }
+
+        @Override
+        public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            Rect b = bounds();
+            g.drawString(font, text, b.x(), b.y() + (b.h() - font.lineHeight) / 2 + 1, PWPTheme.Colors.TEXT_SECONDARY);
         }
     }
 

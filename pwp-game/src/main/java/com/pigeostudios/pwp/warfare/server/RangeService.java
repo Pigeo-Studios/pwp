@@ -97,6 +97,8 @@ public final class RangeService {
         long missingSince = -1;
         long respawnAt;
         float lastHp = -1;
+        /** Сколько раз мишень ставилась: в лобби каждая новая — другая машина того же вида (другой фракции). */
+        int spawns;
 
         Target(String team, RangeTargets.Spec spec) {
             this.team = team;
@@ -187,14 +189,36 @@ public final class RangeService {
     static void loadLobby(ServerLevel level) {
         loaded = true;
         removeStale(level);
+        List<RangeTargets.Spec> hulls = LobbyRange.hullTargets(LobbyRangeService.layout());
         double[] fire = LobbyRange.tankFire();
-        TEAMS.put(LOBBY, new RangeConfig.Team(LobbyRange.course(), LobbyRange.hullTargets(), fire[0], fire[1]));
+        TEAMS.put(LOBBY, new RangeConfig.Team(LobbyRange.course(), hulls, fire[0], fire[1]));
         for (RangeTargets.Spec s : LobbyRange.infantryTargets()) TARGETS.add(new Target(LOBBY, s));
-        for (RangeTargets.Spec s : LobbyRange.hullTargets()) TARGETS.add(new Target(LOBBY, s));
+        for (RangeTargets.Spec s : hulls) TARGETS.add(new Target(LOBBY, s));
         LOG.info(
-                "Стрельбище лобби: мишеней {}, ворот трассы {}",
+                "Стрельбище лобби: мишеней {}, ворот трассы {}, раскладка танкодрома {}",
                 TARGETS.size(),
-                LobbyRange.course().gates().size());
+                LobbyRange.course().gates().size(),
+                LobbyRangeService.layout());
+    }
+
+    /**
+     * Лобби: мишени танкодрома — по раскладке {@code layout} (карточка «Стрельбище»). Прежние корпуса и машины в
+     * воздухе убираются, новые встают в тот же тик; пехотные мишени и трасса не трогаются. Стрельбище ещё не
+     * поднято — раскладку возьмёт {@link #loadLobby}.
+     */
+    static void setLobbyLayout(ServerLevel level, LobbyRange.Layout layout) {
+        if (!loaded || !TEAMS.containsKey(LOBBY)) return;
+        for (var it = TARGETS.iterator(); it.hasNext(); ) {
+            Target t = it.next();
+            if (!LOBBY.equals(t.team) || t.spec.kind() == RangeTargets.Kind.MOVING) continue;
+            Entity en = t.entity == null ? null : level.getEntity(t.entity);
+            if (en != null) removeTarget(en);
+            it.remove();
+        }
+        List<RangeTargets.Spec> hulls = LobbyRange.hullTargets(layout);
+        RangeConfig.Team old = TEAMS.get(LOBBY);
+        TEAMS.put(LOBBY, new RangeConfig.Team(old.course(), hulls, old.fireX(), old.fireZ()));
+        for (RangeTargets.Spec s : hulls) TARGETS.add(new Target(LOBBY, s));
     }
 
     /** Сохранённые прошлым запуском мишени — убрать: их заменят новые. */
@@ -313,9 +337,10 @@ public final class RangeService {
             t.missingSince = -1;
             if (t.spec.kind() == RangeTargets.Kind.MOVING) {
                 moveTarget(level, en, t.spec, at, now);
-            } else if (now % HULL_POLL == 0) {
-                pollHull(level, en, t, now);
+                continue;
             }
+            if (t.spec.kind() == RangeTargets.Kind.AIR) holdInAir(level, en, t.spec, at, now);
+            if (now % HULL_POLL == 0) pollHull(level, en, t, now);
         }
     }
 
@@ -325,14 +350,15 @@ public final class RangeService {
         if (t.spec.kind() == RangeTargets.Kind.MOVING) {
             id = MOVING_TARGET_ID;
         } else {
-            // лобби — машины всех фракций (LobbyRangeService), матч — пул врага
+            // лобби — машины всех фракций (LobbyRangeService), каждая новая — другая; матч — пул врага
             var veh = LOBBY.equals(t.team)
-                    ? LobbyRangeService.hullFor(t.spec.vehicle())
+                    ? LobbyRangeService.hullFor(t.spec.vehicle(), t.spawns++)
                     : pickHull(
                             "BLUE".equals(t.team)
                                     ? data.vehicles.redFactionVehicles
                                     : data.vehicles.blueFactionVehicles,
-                            t.spec.vehicle());
+                            t.spec.vehicle(),
+                            0);
             if (veh == null) return null;
             id = veh.vehicleId;
             skin = veh.skin == null ? "" : veh.skin;
@@ -345,8 +371,17 @@ public final class RangeService {
             return null;
         }
         int y = surface(level, at[0], at[1]);
-        en.moveTo(at[0], y + (t.spec.kind() == RangeTargets.Kind.HULL ? 0.5 : 0.0), at[1], t.spec.yaw(), 0F);
-        en.setYHeadRot(t.spec.yaw());
+        double lift =
+                switch (t.spec.kind()) {
+                    case HULL -> 0.5;
+                    case AIR -> t.spec.height();
+                    case MOVING -> 0.0;
+                };
+        float yaw = facing(t.spec, at, GameClock.serverTicks(level.getServer()));
+        en.moveTo(at[0], y + lift, at[1], yaw, 0F);
+        en.setYHeadRot(yaw);
+        // в воздухе держит holdInAir; сбитая — падает (setNoGravity(false) там же)
+        if (t.spec.kind() == RangeTargets.Kind.AIR) en.setNoGravity(true);
         WarfareData d = WarfareData.of(en);
         d.putBoolean(WarfareKeys.RANGE_TARGET, true);
         d.putBoolean(WarfareKeys.MAIN_ZONE_EXEMPT, true);
@@ -356,23 +391,53 @@ public final class RangeService {
         return en;
     }
 
-    /** Машина врага нужной категории; пусто — любая наземная; нет нужной — любая наземная пула. */
+    /**
+     * Машина пула нужной категории: из подходящих — {@code variant}-я по кругу (по имени). Пусто — любая наземная;
+     * нет нужной наземной — любая наземная пула. Авиация ({@code HELI_*}, {@code CAS_*}) — только авиация того же
+     * вида, иначе любая воздушная; нет ни одной — null (наземная в воздухе не висит).
+     */
     static com.pigeostudios.pwp.warfare.data.FactionVehicleData pickHull(
-            Map<String, com.pigeostudios.pwp.warfare.data.FactionVehicleData> pool, String category) {
-        com.pigeostudios.pwp.warfare.data.FactionVehicleData any = null;
+            Map<String, com.pigeostudios.pwp.warfare.data.FactionVehicleData> pool, String category, int variant) {
+        boolean air = com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.isAir(category);
+        List<com.pigeostudios.pwp.warfare.data.FactionVehicleData> exact = new ArrayList<>();
+        List<com.pigeostudios.pwp.warfare.data.FactionVehicleData> any = new ArrayList<>();
         for (var name : new java.util.TreeSet<>(pool.keySet())) {
             var v = pool.get(name);
             String c = v.category == null ? "" : v.category.toUpperCase(Locale.ROOT);
-            if (com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.isAir(c) || c.equals("SUPPLY")) continue;
-            if (!category.isBlank() && c.equalsIgnoreCase(category)) return v;
-            if (any == null) any = v;
+            if (c.equals("SUPPLY") || com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.isAir(c) != air) continue;
+            if (!category.isBlank() && c.equalsIgnoreCase(category)) exact.add(v);
+            any.add(v);
         }
-        return any;
+        List<com.pigeostudios.pwp.warfare.data.FactionVehicleData> from = exact.isEmpty() ? any : exact;
+        if (from.isEmpty()) return null;
+        return from.get(Math.floorMod(variant, from.size()));
+    }
+
+    /** Куда смотрит мишень в {@code now}: задан yaw — туда, иначе по ходу. */
+    private static float facing(RangeTargets.Spec s, double[] at, long now) {
+        double[] next = RangeTargets.positionAt(s, now + 1);
+        return s.facing(next[0] - at[0], next[1] - at[1]);
+    }
+
+    /**
+     * Машина в воздухе: каждый тик — на своё место пути на высоте {@link RangeTargets.Spec#height()} (без пилота она
+     * падает, винты не держат). Подбитую не держим — пусть падает, её уберёт {@link #pollHull}.
+     */
+    private static void holdInAir(ServerLevel level, Entity en, RangeTargets.Spec s, double[] at, long now) {
+        if (VehicleLossEvents.isWreck(en)) {
+            en.setNoGravity(false);
+            return;
+        }
+        float yaw = facing(s, at, now);
+        en.setNoGravity(true);
+        en.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        en.moveTo(at[0], surface(level, at[0], at[1]) + s.height(), at[1], yaw, 0F);
+        en.setYHeadRot(yaw);
+        en.fallDistance = 0;
     }
 
     private static void moveTarget(ServerLevel level, Entity en, RangeTargets.Spec s, double[] at, long now) {
-        double[] next = RangeTargets.positionAt(s, now + 1);
-        float yaw = s.facing(next[0] - at[0], next[1] - at[1]);
+        float yaw = facing(s, at, now);
         en.moveTo(at[0], surface(level, at[0], at[1]), at[1], yaw, 0F);
         en.setYHeadRot(yaw);
     }

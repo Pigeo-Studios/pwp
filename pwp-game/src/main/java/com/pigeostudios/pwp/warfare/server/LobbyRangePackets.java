@@ -98,6 +98,30 @@ public final class LobbyRangePackets {
         }
     }
 
+    /** Раскладка мишеней танкодрома ({@code LobbyRange.Layout} по номеру): одна на всех, сервер держит паузу. */
+    public record SetLayout(byte layout) implements Net.C2S {
+        public static void encode(SetLayout m, FriendlyByteBuf b) {
+            b.writeByte(m.layout);
+        }
+
+        public static SetLayout decode(FriendlyByteBuf b) {
+            return new SetLayout(b.readByte());
+        }
+
+        @Override
+        public String validate() {
+            return layout < 0 || layout >= com.pigeostudios.pwp.warfare.training.LobbyRange.Layout.values().length
+                    ? "нет такой раскладки"
+                    : null;
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            LobbyRangeService.setLayout(
+                    sender, com.pigeostudios.pwp.warfare.training.LobbyRange.Layout.values()[layout]);
+        }
+    }
+
     /** Протокол 32 — в конец канала. */
     public static int register(SimpleChannel ch, int id) {
         return new Net.Registrar(ch, id)
@@ -105,6 +129,13 @@ public final class LobbyRangePackets {
                 .c2s(Strip.class, Strip::encode, Strip::decode)
                 .c2s(GoZone.class, GoZone::encode, GoZone::decode)
                 .c2s(TakeVehicle.class, TakeVehicle::encode, TakeVehicle::decode)
+                .nextId();
+    }
+
+    /** 19.12.2026: раскладка мишеней танкодрома — в самый конец канала (только C2S, старым клиентам не мешает). */
+    public static int registerTail(SimpleChannel ch, int id) {
+        return new Net.Registrar(ch, id)
+                .c2s(SetLayout.class, SetLayout::encode, SetLayout::decode)
                 .nextId();
     }
 }

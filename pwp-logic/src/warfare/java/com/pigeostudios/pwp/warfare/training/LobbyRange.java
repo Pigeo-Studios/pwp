@@ -11,7 +11,8 @@ import java.util.List;
  * <ul>
  *   <li><b>хаб</b> — площадка вокруг места появления, тут ждут матч, никто не стреляет и не ездит;
  *   <li><b>пехотное стрельбище</b> — к северу (+Z), стрельба от хаба: 16 дорожек 25–200 м и две движущиеся мишени;
- *   <li><b>танкодром</b> — к югу (−Z): площадки машин, трасса-кольцо на время, корпуса-мишени на 100–200 м;
+ *   <li><b>танкодром</b> — к югу (−Z): площадки машин, трасса-кольцо на время, корпуса-мишени на 75–200 м и
+ *       мишени в воздухе (вертолёты, самолёт) — по раскладке {@link Layout}, её меняют в карточке «Стрельбище»;
  *   <li><b>дуэльные арены</b> — слоты далеко к востоку (+X, за прорисовкой хаба): закрытые комнатки 1 на 1. Слот
  *       строится процедурно, когда игрок создал дуэльную комнату, — в выбранном хозяином дизайне ({@link DuelDesign},
  *       «Случайная» — укрытия по зерну); попасть — только дуэлью ({@code DuelService}), пешком не зайти. В зоны
@@ -24,7 +25,7 @@ import java.util.List;
  */
 public final class LobbyRange {
     /** Версия раскладки: другая в метке мира — площадка строится заново. */
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
 
     // ---------------------------------------------------------------- хаб
     /** Хаб — квадрат ±HUB_HALF вокруг (0, 0). */
@@ -61,10 +62,56 @@ public final class LobbyRange {
     public static final int PAD_Z = -203;
     /** Огневой рубеж танкодрома: от него считаются дальности корпусов. */
     public static final int TANK_FIRE_Z = -220;
-    /** Корпуса-мишени: {x, дальность}; вид машины — {@link #HULL_KINDS}. */
-    public static final int[][] HULLS = {{-30, 100}, {-10, 150}, {10, 200}, {30, 125}};
+    /** Места корпусов-мишеней: {x, дальность}, у каждого вал; вид машины на месте — по раскладке {@link Layout}. */
+    public static final int[][] HULLS = {{-35, 75}, {-20, 100}, {-5, 150}, {10, 200}, {25, 125}, {40, 175}};
 
-    public static final String[] HULL_KINDS = {"APC", "IFV", "TANK", "IFV"};
+    /**
+     * Раскладка мишеней танкодрома (просьба владельца 19.12: «не хватает вертолётов, самолёта, лёгкой брони, разные
+     * раскладки»): вид машины на каждом месте {@link #HULLS} и мишени в воздухе. Одна на всех — меняют в карточке
+     * «Стрельбище» (сервер — {@code LobbyRangeService.setLayout}, с паузой между сменами).
+     */
+    public enum Layout {
+        /** Всего понемногу: от транспорта до танка, ПВО и вертолёт над полем. */
+        MIXED(
+                new String[] {"TRANSPORT", "MRAP", "IFV", "TANK", "APC", "AA"},
+                new Air[] {new Air("HELI_TRANSPORT", -15, -15, 160, 28, 0)}),
+        /** Лёгкая техника: транспорт, бронеавтомобили, БТР — для LAT и пулемётов. */
+        LIGHT(new String[] {"TRANSPORT", "MRAP", "APC", "MRAP", "TRANSPORT", "AA"}, new Air[0]),
+        /** Тяжёлая броня: БМП и танки — для HAT и танкистов. */
+        HEAVY(new String[] {"APC", "IFV", "TANK", "TANK", "IFV", "TANK"}, new Air[0]),
+        /** Авиация для ПВО и ПЗРК: висящий транспортный вертолёт, ударный ходит над полем, самолёт — проходом. */
+        AIR(new String[] {"AA", "TRANSPORT", "MRAP", "APC", "TRANSPORT", "AA"}, new Air[] {
+            new Air("HELI_TRANSPORT", -25, -25, 120, 24, 0),
+            new Air("HELI_ATTACK", -40, 45, 165, 34, 5),
+            new Air("CAS_FIGHTER", -45, 50, 200, 60, 14)
+        });
+
+        private final String[] kinds;
+        private final Air[] air;
+
+        Layout(String[] kinds, Air[] air) {
+            this.kinds = kinds;
+            this.air = air;
+        }
+
+        /** Вид машины на месте {@code i} из {@link #HULLS}. */
+        public String kind(int i) {
+            return kinds[i];
+        }
+
+        /** «LIGHT» → раскладка; неизвестное — null. */
+        public static Layout parse(String s) {
+            if (s == null) return null;
+            for (Layout l : values()) if (l.name().equalsIgnoreCase(s.trim())) return l;
+            return null;
+        }
+    }
+
+    /**
+     * Мишень в воздухе: категория пула, путь по x от {@code x0} до {@code x1} (равны — висит), дальность от рубежа,
+     * высота над землёй, скорость (блоков в секунду; 0 — висит).
+     */
+    record Air(String kind, int x0, int x1, int distance, int height, double speed) {}
     /** Трасса — кольцо ворот вокруг центра, сбоку от огневого рубежа (не под огнём). */
     public static final double COURSE_CX = -115;
 
@@ -429,13 +476,28 @@ public final class LobbyRange {
         return TANK_FIRE_Z - d + 0.5;
     }
 
-    /** Корпуса-мишени: машина нужного вида из пулов фракций, бортом к рубежу. */
+    /** Мишени танкодрома по раскладке по умолчанию ({@link Layout#MIXED}). */
     public static List<RangeTargets.Spec> hullTargets() {
+        return hullTargets(Layout.MIXED);
+    }
+
+    /**
+     * Мишени танкодрома раскладки {@code layout}: корпуса на местах {@link #HULLS} бортом к рубежу, затем мишени в
+     * воздухе (висящая — бортом, движущаяся — по ходу).
+     */
+    public static List<RangeTargets.Spec> hullTargets(Layout layout) {
         List<RangeTargets.Spec> out = new ArrayList<>();
         for (int i = 0; i < HULLS.length; i++) {
             double x = HULLS[i][0] + 0.5;
             double z = hullZ(HULLS[i][1]);
-            out.add(new RangeTargets.Spec(RangeTargets.Kind.HULL, x, z, x, z, 1, HULL_KINDS[i], HULL_YAW));
+            out.add(new RangeTargets.Spec(RangeTargets.Kind.HULL, x, z, x, z, 1, layout.kind(i), HULL_YAW));
+        }
+        for (Air a : layout.air) {
+            double z = hullZ(a.distance());
+            boolean hover = a.x0() == a.x1() || a.speed() <= 0;
+            double x1 = hover ? a.x0() + 0.5 : a.x1() + 0.5;
+            out.add(RangeTargets.Spec.air(
+                    a.x0() + 0.5, z, x1, z, hover ? 1 : a.speed(), a.kind(), hover ? HULL_YAW : 0F, a.height()));
         }
         return out;
     }

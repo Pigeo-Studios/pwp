@@ -581,6 +581,8 @@ public class PacketHandler {
         id = com.pigeostudios.pwp.warfare.server.DuelPackets.register(INSTANCE, id);
         // 18.12.2026: F6 — голосование за старт кнопкой, снять голосовой мут (только C2S, старым клиентам не мешает)
         id = com.pigeostudios.pwp.warfare.admin.MatchAdminPackets.registerTail(INSTANCE, id);
+        // 19.12.2026: раскладка мишеней танкодрома лобби (только C2S, старым клиентам не мешает)
+        id = com.pigeostudios.pwp.warfare.server.LobbyRangePackets.registerTail(INSTANCE, id);
     }
 
     private static String getFactionName(String currentFaction, boolean isBlue) {

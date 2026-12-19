@@ -66,6 +66,9 @@ import org.slf4j.LoggerFactory;
  *       кит соперника, до 1/2/3 побед, 60/120/180 с раунд, открытая или по приглашению), зовёт игроков или ждёт, кто
  *       войдёт; «Быстрый вход» — в первую открытую. Позванному — {@link DuelPackets.Offer}: тост и карточка запроса
  *       (PageUp/PageDown).
+ *   <li>Создал комнату — хозяин сразу на арене, на своём месте (сторона A), и ждёт соперника там же: полёт выключен,
+ *       снаряжение и переносы «Стрельбища» закрыты, инвентарь лобби при нём. Закрыл комнату — в хаб; ушёл с арены
+ *       (перенесли, {@code /tp}) — комната закрывается. После боя хозяин снова ждёт на арене, соперник — в хаб.
  *   <li>У комнаты свой слот-арена: строится процедурно при создании и смене вида
  *       ({@link LobbyRangeService#buildArena}), перед каждым боем — заново (починка). Вошёл соперник — бой сразу.
  *   <li>Раунд: на места, киты сторон заново, здоровье полное, 3 с отсчёта на месте; урон — только между двумя и только
@@ -155,11 +158,40 @@ public final class DuelService {
         return hall.inArena(p.getStringUUID());
     }
 
-    /** В дуэли — отказ с причиной (снаряжение, перенос и машина «Стрельбища» в дуэли закрыты). */
+    /** Слот арены, где хозяин ждёт соперника (своя комната без боя), или −1. */
+    private static int waitingSlot(String id) {
+        DuelHall.Room r = hall.owned(id);
+        return r == null || r.fighting() ? -1 : r.slot();
+    }
+
+    /**
+     * В дуэли или ждёт соперника на арене — отказ с причиной (снаряжение, перенос и машина «Стрельбища» там закрыты).
+     */
     static boolean denyInDuel(ServerPlayer p) {
-        if (!inDuel(p)) return false;
-        PlayerFeedback.deny(p, M + "deny.in_duel");
+        if (inDuel(p)) {
+            PlayerFeedback.deny(p, M + "deny.in_duel");
+            return true;
+        }
+        if (waitingSlot(p.getStringUUID()) < 0) return false;
+        PlayerFeedback.deny(p, M + "deny.waiting");
         return true;
+    }
+
+    /** Хозяин — на своё место арены (сторона A), ждать соперника; инвентарь лобби при нём. */
+    private static void toArena(ServerPlayer p, int slot) {
+        if (p.isPassenger()) p.stopRiding();
+        double[] at = LobbyRangeService.plan().duelSpawn(slot, 0);
+        p.teleportTo(p.server.overworld(), at[0], at[1], at[2], (float) at[3], 0F);
+        p.fallDistance = 0;
+        noFlight(p);
+    }
+
+    /** В хаб лобби, если стоит в арене {@code slot} (вышел сам — не тянем). */
+    private static void toHub(ServerPlayer p, int slot) {
+        ServerLevel level = p.server.overworld();
+        if (p.level() != level || LobbyRange.duelRoomAt(p.getX(), p.getZ()) != slot) return;
+        double[] at = LobbyRangeService.plan().spawn();
+        p.teleportTo(level, at[0], at[1], at[2], (float) at[3], 0F);
     }
 
     /** Урон {@code culprit} по {@code victim} — дуэльный (оба в одной комнатке, идёт бой). */
@@ -190,8 +222,10 @@ public final class DuelService {
             return;
         }
         DuelHall.Room r = hall.owned(me);
-        if (old == null || old.design() != s.design() || old.seed() != s.seed())
-            LobbyRangeService.buildArena(server.overworld(), r.slot(), s.design(), s.seed());
+        boolean rebuilt = old == null || old.design() != s.design() || old.seed() != s.seed();
+        if (rebuilt) LobbyRangeService.buildArena(server.overworld(), r.slot(), s.design(), s.seed());
+        // новая комната — хозяин на арену ждать; перестроили вокруг него — снова на место (не в укрытии)
+        if (!had || rebuilt) toArena(p, r.slot());
         PlayerFeedback.info(p, had ? M + "room_saved" : M + "room_created");
     }
 
@@ -211,6 +245,7 @@ public final class DuelService {
         if (out != null) clearOffer(p.server, out);
         DuelHall.Room r = hall.close(me);
         if (r != null && r.guest() != null) tell(p.server, r.guest(), M + "room_closed", p.getScoreboardName());
+        if (r != null) toHub(p, r.slot());
         pruneNames(p.server);
         PlayerFeedback.info(p, M + "closed_room");
     }
@@ -368,9 +403,35 @@ public final class DuelService {
             LAST.values().removeIf(l -> l.until() <= now);
         }
         startReady(server, now);
+        holdWaiting(server);
         for (int r = 0; r < hall.slotCount(); r++) {
             DuelMatch m = hall.match(r);
             if (m != null) step(server, r, m, now);
+        }
+    }
+
+    /**
+     * Хозяева ждут соперника на своих аренах: полёт выключен; ушёл с арены (перенесли, {@code /tp}) — комната
+     * закрывается, хозяину — почему.
+     */
+    private static void holdWaiting(MinecraftServer server) {
+        for (DuelHall.Room r : hall.rooms()) {
+            if (r.fighting()) continue;
+            ServerPlayer p = player(server, r.owner());
+            if (p == null) continue;
+            boolean out = p.isSpectator()
+                    || p.level() != server.overworld()
+                    || LobbyRange.duelRoomAt(p.getX(), p.getZ()) != r.slot();
+            if (!out) {
+                noFlight(p);
+                continue;
+            }
+            DuelHall.Invite inv = hall.outgoing(r.owner(), now(server));
+            if (inv != null) clearOffer(server, inv);
+            hall.close(r.owner());
+            if (r.guest() != null) tell(server, r.guest(), M + "room_closed", p.getScoreboardName());
+            PlayerFeedback.info(p, M + "left_waiting");
+            pruneNames(server);
         }
     }
 
@@ -577,19 +638,27 @@ public final class DuelService {
         if (bar != null) bar.removeAllPlayers();
         LobbyRange plan = LobbyRangeService.plan();
         ServerLevel level = server.overworld();
+        DuelHall.Room room = hall.finish(r);
+        // комната осталась (хозяин не уходил) — хозяин ждёт следующего соперника на арене, остальные — в хаб
+        String waits = room != null && hall.room(room.id()) == room ? room.owner() : null;
         for (String id : new String[] {m.a(), m.b()}) {
             ServerPlayer p = player(server, id);
             if (p == null) continue;
             restore(p);
-            // ушёл из комнатки сам (умер, перенесли) — назад в хаб не тянем, только кит забираем
-            if (LobbyRange.duelRoomAt(p.getX(), p.getZ()) == r && p.level() == level) {
+            // ушёл из комнатки сам (умер, перенесли) — назад не тянем, только кит забираем
+            boolean here = LobbyRange.duelRoomAt(p.getX(), p.getZ()) == r && p.level() == level;
+            if (here && id.equals(waits)) {
+                toArena(p, r);
+                PlayerFeedback.info(p, M + "back_waiting", name(m.opponent(id)));
+                continue;
+            }
+            if (here) {
                 double[] at = plan.spawn();
                 p.teleportTo(level, at[0], at[1], at[2], (float) at[3], 0F);
             }
             PlayerFeedback.info(p, M + "back", name(m.opponent(id)));
         }
         clearItems(level, r);
-        hall.finish(r);
         pruneNames(server);
         startReady(server, now);
     }
@@ -737,7 +806,13 @@ public final class DuelService {
         DuelHall.Invite out = hall.outgoing(me, now);
         if (out != null) clearOffer(server, out);
         int r = hall.arenaOf(me);
+        int waiting = waitingSlot(me);
         DuelHall.Left l = hall.leave(me, true, now);
+        // ждал соперника на арене — в хаб до сохранения (комната закрыта, в следующий вход не в пустой арене)
+        if (waiting >= 0 && LobbyRange.duelRoomAt(p.getX(), p.getZ()) == waiting) {
+            double[] at = LobbyRangeService.plan().spawn();
+            p.moveTo(at[0], at[1], at[2], (float) at[3], 0F);
+        }
         // посреди боя второму всё скажет итог («соперник ушёл»), до боя — что дуэли не будет
         if (l.partner() != null && r < 0) {
             ServerPlayer other = player(server, l.partner());

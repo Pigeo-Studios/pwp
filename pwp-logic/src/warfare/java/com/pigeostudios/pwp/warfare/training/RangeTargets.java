@@ -23,22 +23,44 @@ public final class RangeTargets {
     public static final double DEFAULT_SPEED = 4;
 
     public static final double MAX_SPEED = 20;
+    /** Ниже этого над землёй машина в воздухе не висит (винты в земле, корпус на валу). */
+    public static final double MIN_AIR_HEIGHT = 12;
 
     public enum Kind {
         /** Корпус машины (категория пула врага: {@code vehicle} — TANK, APC…). */
         HULL,
         /** Ростовая мишень, ходит от (x, z) до (x2, z2) и обратно. */
-        MOVING
+        MOVING,
+        /**
+         * Машина в воздухе (вертолёт, самолёт — категория пула {@code vehicle}) на {@code height} блоков над землёй:
+         * висит в (x, z) или ходит челноком до (x2, z2). Сбитая — падает.
+         */
+        AIR
     }
 
     /**
-     * Мишень. {@code vehicle} — категория пула врага для {@link Kind#HULL} (пусто — любая наземная), {@code yaw} —
-     * разворот корпуса.
+     * Мишень. {@code vehicle} — категория пула врага для {@link Kind#HULL} (пусто — любая наземная) и {@link Kind#AIR},
+     * {@code yaw} — разворот корпуса (0 у движущейся — по ходу), {@code height} — над землёй, блоков (только
+     * {@link Kind#AIR}).
      */
-    public record Spec(Kind kind, double x, double z, double x2, double z2, double speed, String vehicle, float yaw) {
+    public record Spec(
+            Kind kind,
+            double x,
+            double z,
+            double x2,
+            double z2,
+            double speed,
+            String vehicle,
+            float yaw,
+            double height) {
         public Spec {
             speed = Math.max(0.5, Math.min(MAX_SPEED, speed <= 0 ? DEFAULT_SPEED : speed));
             vehicle = vehicle == null ? "" : vehicle.trim();
+            height = kind == Kind.AIR ? Math.max(MIN_AIR_HEIGHT, height) : 0;
+        }
+
+        public Spec(Kind kind, double x, double z, double x2, double z2, double speed, String vehicle, float yaw) {
+            this(kind, x, z, x2, z2, speed, vehicle, yaw, 0);
         }
 
         public static Spec hull(double x, double z, String vehicle, float yaw) {
@@ -47,6 +69,20 @@ public final class RangeTargets {
 
         public static Spec moving(double x, double z, double x2, double z2, double speed) {
             return new Spec(Kind.MOVING, x, z, x2, z2, speed, "", 0F);
+        }
+
+        /**
+         * Машина категории {@code vehicle} в воздухе на {@code height} над землёй: от (x, z) до (x2, z2) челноком (те же
+         * точки — висит бортом по {@code yaw}).
+         */
+        public static Spec air(
+                double x, double z, double x2, double z2, double speed, String vehicle, float yaw, double height) {
+            return new Spec(Kind.AIR, x, z, x2, z2, speed, vehicle, yaw, height);
+        }
+
+        /** Ходит (ростовая мишень или машина в воздухе с разными концами пути). */
+        public boolean moves() {
+            return kind != Kind.HULL && length() >= 0.01;
         }
 
         /** Неподвижная ростовая мишень (стойка), лицом по {@code yaw}. */
@@ -76,7 +112,7 @@ public final class RangeTargets {
      */
     public static double[] positionAt(Spec s, long tick) {
         double len = s.length();
-        if (s.kind() != Kind.MOVING || len < 0.01) return new double[] {s.x(), s.z()};
+        if (!s.moves()) return new double[] {s.x(), s.z()};
         double travelled = s.speed() * Math.max(0, tick) / 20.0;
         double period = 2 * len;
         double t = travelled % period;
