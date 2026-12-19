@@ -4030,7 +4030,8 @@ function funSnow(on) {
 // Файлы кладутся в core-service/src/main/resources/site/img (имя [a-z0-9_].webp). Нет основной картинки — персонаж
 // не выходит: код ничего не рисует сам. *At — [левый край % ширины, ширина % ширины, низ % высоты]; подгоняются под файлы.
 const FUN_ACTORS = {
-  pigeon: {img: 'fun_pigeon.webp', img2: '', h: 84, dur: 9, flap: 170, every: [180, 420]}, // img2 — второй кадр взмаха (fun_pigeon_down.webp), пока нет
+  // img/img2 — кадры взмаха (крылья вверх/вниз) на общем холсте одного размера, совмещены по глазу
+  pigeon: {img: 'fun_pigeon.webp', img2: 'fun_pigeon_down.webp', h: 80, dur: 9, flap: 170, every: [180, 420]},
   btr: {
     hull: 'fun_btr_hull.webp', wheel: 'fun_btr_wheel.webp', turret: 'fun_btr_turret.webp', smoke: 'fun_smoke.webp',
     w: 260, dur: 16, every: [240, 540], flip: false, // flip — если на картинке машина смотрит влево
