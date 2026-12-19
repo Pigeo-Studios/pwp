@@ -7,6 +7,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.pigeostudios.pwp.warfare.bots.BotBehavior;
 import com.pigeostudios.pwp.warfare.bots.BotFire;
+import com.pigeostudios.pwp.warfare.bots.BotMedic;
 import com.pigeostudios.pwp.warfare.bots.BotOrders;
 import com.pigeostudios.pwp.warfare.bots.BotRules;
 import com.pigeostudios.pwp.warfare.bots.BotService;
@@ -23,7 +24,7 @@ import net.minecraft.server.level.ServerPlayer;
 /**
  * {@code /pwpbot} — фолбэк вкладки «Боты» админ-панели (консоль, op): {@code add <n> [auto|blue|red]},
  * {@code remove [n]}, {@code mode <задача> [all|blue|red]}, {@code slots|chaos|look|save <true|false>}, {@code fire <off|enemy|air>},
- * {@code <приказ> [all|blue|red]}.
+ * {@code <приказ> [all|blue|red]}, {@code down <имя|all>} / {@code up <имя>} (нок и подъём бинтом), {@code medic <true|false>}.
  */
 public final class BotCommands {
     private static final String[] TEAMS = {"all", "blue", "red"};
@@ -68,7 +69,19 @@ public final class BotCommands {
                         .then(Commands.argument("mode", StringArgumentType.word())
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(
                                         Arrays.stream(BotFire.values()).map(BotFire::id), b))
-                                .executes(BotCommands::fire)));
+                                .executes(BotCommands::fire)))
+                // нок и подъём для съёмки и проверок (BotMedic): штатный нок, подъём бинтом ближайшего бота команды
+                .then(Commands.literal("down")
+                        .then(Commands.argument("who", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(botNames(c.getSource()), b))
+                                .executes(ctx -> wound(ctx, true))))
+                .then(Commands.literal("up")
+                        .then(Commands.argument("who", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(
+                                        c.getSource().getOnlinePlayerNames(), b))
+                                .executes(ctx -> wound(ctx, false))))
+                .then(Commands.literal("medic")
+                        .then(Commands.argument("on", BoolArgumentType.bool()).executes(BotCommands::medic)));
         for (BotOrders.Order order : BotOrders.Order.values()) {
             root.then(Commands.literal(order.id())
                     .executes(ctx -> order(ctx, order, "ALL"))
@@ -144,6 +157,26 @@ public final class BotCommands {
                 "bots.config",
                 "fire " + id,
                 BotService.configure(ctx.getSource().getPlayer(), next));
+    }
+
+    /** Имена для подсказки {@code down}: {@code all} и все игроки (боты — среди них). */
+    private static java.util.List<String> botNames(CommandSourceStack src) {
+        java.util.List<String> names = new java.util.ArrayList<>(src.getOnlinePlayerNames());
+        names.add(0, "all");
+        return names;
+    }
+
+    private static int wound(CommandContext<CommandSourceStack> ctx, boolean down) {
+        String who = StringArgumentType.getString(ctx, "who");
+        var server = ctx.getSource().getServer();
+        return done(
+                ctx, down ? "bots.down" : "bots.up", who, down ? BotMedic.down(server, who) : BotMedic.up(server, who));
+    }
+
+    private static int medic(CommandContext<CommandSourceStack> ctx) {
+        boolean on = BoolArgumentType.getBool(ctx, "on");
+        BotMedic.setAuto(on);
+        return done(ctx, "bots.config", "medic=" + on, null);
     }
 
     private static int order(CommandContext<CommandSourceStack> ctx, BotOrders.Order order, String team) {

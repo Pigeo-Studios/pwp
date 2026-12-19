@@ -82,6 +82,10 @@ final class BotBrain {
     boolean directed;
 
     Vec3 directGoal;
+    /** Присел за укрытием (Shift держим мы — отпустить, когда перестал). */
+    private boolean crouched;
+    /** Впереди низкое укрытие (проверка раз в 5 тиков). */
+    private boolean cover;
 
     BotBrain(int index, String wantedTeam, boolean fromLobby) {
         this.index = index;
@@ -107,6 +111,11 @@ final class BotBrain {
                 bot.serverLevel().getChunkSource().move(bot);
             if (think(bot, settings)) return;
         }
+        // подъём раненого (pwpbot up / medic on): бот перевязывает — сам не ходит и не стреляет
+        if (BotMedic.tick(bot)) {
+            bot.doTick();
+            return;
+        }
         if (dragTick(bot)) {
             bot.doTick();
             return;
@@ -114,6 +123,7 @@ final class BotBrain {
         drive(bot);
         // в машине у «Режиссёра» взгляд наводчика ведёт сцена: голову не вертим
         if (!(directed && bot.isPassenger())) gaze.tick(bot, settings, index, walk);
+        stance(bot);
         // то же, что у живого игрока делает соединение раз в тик: физика, эффекты, PlayerTickEvent
         bot.doTick();
     }
@@ -428,6 +438,40 @@ final class BotBrain {
             dragPause = DRAG_PAUSE_TICKS;
         }
         if (dragPause > 0) dragPause--;
+        return false;
+    }
+
+    /**
+     * Актёр «Режиссёра» в кадре выглядит живым: к точке бежит (спринт, если не стреляет), стоя за низким укрытием
+     * приседает между очередями и встаёт на очередь. Поза и бег — флаги игрока, клиенты видят их как у людей. Прочих
+     * болванчиков не трогаем, только снимаем то, что поставили сами.
+     */
+    private void stance(ServerPlayer bot) {
+        boolean acting = directed && !bot.isPassenger() && !bot.isDeadOrDying();
+        boolean run = acting && walk && !gaze.engaged();
+        if (bot.isSprinting() != run) bot.setSprinting(run);
+        if (acting && !walk && ticks % 5 == 0) cover = lowCover(bot);
+        boolean crouch = acting && !walk && cover && !gaze.firing();
+        if (crouch != crouched) {
+            crouched = crouch;
+            bot.setShiftKeyDown(crouch);
+        }
+    }
+
+    /** Низкое укрытие перед ботом: на уровне пояса блок, на уровне глаз стоя — пусто. */
+    private static boolean lowCover(ServerPlayer bot) {
+        double rad = Math.toRadians(bot.getYRot());
+        double fx = -Math.sin(rad);
+        double fz = Math.cos(rad);
+        var level = bot.level();
+        for (double d = 0.8; d <= 1.7; d += 0.8) {
+            BlockPos waist = BlockPos.containing(bot.getX() + fx * d, bot.getY() + 0.6, bot.getZ() + fz * d);
+            BlockPos head = waist.above();
+            if (!level.getBlockState(waist).getCollisionShape(level, waist).isEmpty()
+                    && level.getBlockState(head).getCollisionShape(level, head).isEmpty()) {
+                return true;
+            }
+        }
         return false;
     }
 

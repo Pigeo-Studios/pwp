@@ -34,6 +34,12 @@ final class BotGaze {
     private int lookTicks;
     private boolean walking;
     private int ticks;
+    /** Целится (поза прицела TaCZ отдана) — снимать позу, когда перестал. */
+    private boolean aiming;
+    /** Этот тик занят боем: целится в цель (между очередями тоже). */
+    private boolean engaged;
+    /** Этот тик жмёт спуск (идёт очередь). */
+    private boolean firing;
 
     /**
      * Раз в тик, после ходьбы: поворот головы и стрельба.
@@ -42,14 +48,42 @@ final class BotGaze {
      */
     void tick(ServerPlayer bot, BotService.Settings settings, int index, boolean walking) {
         ticks++;
-        if (bot.isDeadOrDying() || bot.isSpectator() || WarfareData.of(bot).getBoolean(WarfareKeys.IS_DOWNED)) return;
-        if (settings.fire() != BotFire.OFF && shoot(bot, settings.fire(), index)) return;
+        firing = false;
+        engaged = false;
+        if (bot.isDeadOrDying() || bot.isSpectator() || WarfareData.of(bot).getBoolean(WarfareKeys.IS_DOWNED)) {
+            aim(bot, false);
+            return;
+        }
+        engaged = settings.fire() != BotFire.OFF && shoot(bot, settings.fire(), index);
+        // поза прицела TaCZ (её видят все от третьего лица): целится стоя; на ходу — от бедра, чтобы не тормозить
+        aim(bot, engaged && !walking);
+        if (engaged) return;
         if (settings.look() && !walking) lookAround(bot);
         // встал после ходьбы — осматривается вокруг того направления, куда шёл
         if (walking != this.walking) {
             this.walking = walking;
             lookTicks = 0;
         }
+    }
+
+    /** Целится ли сейчас (ведёт цель, в том числе между очередями). */
+    boolean engaged() {
+        return engaged;
+    }
+
+    /** Жмёт ли спуск в этот тик. */
+    boolean firing() {
+        return firing;
+    }
+
+    /**
+     * Поза прицела TaCZ: сервер ставит флаг, TaCZ раздаёт его всем, кто видит бота. Держим каждый тик, пока целится
+     * (TaCZ сам снимает прицел на перезарядке), и снимаем один раз, когда перестал.
+     */
+    private void aim(ServerPlayer bot, boolean on) {
+        if (!on && !aiming) return;
+        aiming = on;
+        IGunOperator.fromLivingEntity(bot).aim(on);
     }
 
     /** Небольшое «брожение камерой»: раз в пару секунд новый взгляд рядом с прежним, поворот плавный. */
@@ -95,7 +129,10 @@ final class BotGaze {
         }
         if (!holdGun(bot)) return false;
         face(bot, yaw, pitch);
-        if (phase < BURST) pull(bot, yaw, pitch);
+        if (phase < BURST) {
+            firing = true;
+            pull(bot, yaw, pitch);
+        }
         return true;
     }
 
