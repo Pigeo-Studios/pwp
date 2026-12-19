@@ -14,6 +14,8 @@ uniform vec4 PupilEdges[16];
 uniform vec2 ViewportSize;
 uniform float OpticsEnabled;
 uniform vec2 LensCenter;
+// PWP: shift world-image samples to this frame's lens (HipLens.imageShift), screen fractions
+uniform vec2 ImageShift;
 uniform vec2 LensRadius;
 uniform float OpticEdgeCount;
 uniform vec2 OpticEdges[16];
@@ -119,7 +121,7 @@ void main() {
         if (OpticsEnabled < 0.5 || (Distortion == 0.0 && Chromatic == 0.0 &&
                 Vignette == 0.0 && Coating == 0.0 && Haze == 0.0 && Reflection == 0.0 && PeripheralBlur == 0.0 &&
                 Dirt == 0.0 && Scratches == 0.0 && EdgeRefraction == 0.0 && Ghost == 0.0)) {
-            fragColor = vec4(texture(Sampler0, texCoord0).rgb, 1.0);
+            fragColor = vec4(texture(Sampler0, texCoord0 + ImageShift).rgb, 1.0);
             return;
         }
         // Bounds normalize the real projected ocular, not the full-screen aspect ratio.
@@ -150,11 +152,12 @@ void main() {
         float edge = smoothstep(0.35, 1.0, radius);
         float peripheral = edge * edge;
         // Protect the actual screen-center aiming ray even during an off-axis ADS transition.
-        float aimGuard = smoothstep(0.08, 0.25, length((texCoord0 - vec2(0.5)) / LensRadius));
+        // PWP: the aiming ray is at the lens center (image is shifted there), not at screen center.
+        float aimGuard = smoothstep(0.08, 0.25, length((texCoord0 - LensCenter) / LensRadius));
         float warp = Distortion * peripheral * aimGuard;
         float edgeBend=smoothstep(0.75,1.0,radius);
         warp += EdgeRefraction * 0.12 * edgeBend * edgeBend * aimGuard;
-        vec2 uv = LensCenter + delta * (1.0 - warp);
+        vec2 uv = LensCenter + delta * (1.0 - warp) + ImageShift;
         vec3 color;
         if (Chromatic > 0.0) {
             // All channels move inward into the unmasked world texture. No outward reads
@@ -163,9 +166,9 @@ void main() {
             float texelRadius = length(delta * vec2(textureSize(Sampler0, 0)));
             float texelCap = 1.25 * max(1.0, Chromatic / 0.006);
             float ca = min(Chromatic, texelCap / max(texelRadius, 1.0)) * peripheral * aimGuard;
-            color.r = texture(Sampler0, LensCenter + delta * (1.0 - warp - ca)).r;
+            color.r = texture(Sampler0, LensCenter + delta * (1.0 - warp - ca) + ImageShift).r;
             color.g = texture(Sampler0, uv).g;
-            color.b = texture(Sampler0, LensCenter + delta * (1.0 - warp - ca * 0.5)).b;
+            color.b = texture(Sampler0, LensCenter + delta * (1.0 - warp - ca * 0.5) + ImageShift).b;
         } else {
             color = texture(Sampler0, uv).rgb;
         }
@@ -190,9 +193,9 @@ void main() {
             // Sample the existing PiP image only; no readback or extra world pass.
             // Fixed lens-relative taps keep the broad veil independent of pixel resolution.
             vec2 inset = 0.5 / vec2(textureSize(Sampler0, 0));
-            vec3 lightA=texture(Sampler0, clamp(LensCenter + LensRadius * vec2(-0.55, 0.55), inset, 1.0-inset)).rgb;
-            vec3 lightB=texture(Sampler0, clamp(LensCenter + LensRadius * vec2(0.0, 0.7), inset, 1.0-inset)).rgb;
-            vec3 lightC=texture(Sampler0, clamp(LensCenter + LensRadius * vec2(0.55, 0.55), inset, 1.0-inset)).rgb;
+            vec3 lightA=texture(Sampler0, clamp(LensCenter + ImageShift + LensRadius * vec2(-0.55, 0.55), inset, 1.0-inset)).rgb;
+            vec3 lightB=texture(Sampler0, clamp(LensCenter + ImageShift + LensRadius * vec2(0.0, 0.7), inset, 1.0-inset)).rgb;
+            vec3 lightC=texture(Sampler0, clamp(LensCenter + ImageShift + LensRadius * vec2(0.55, 0.55), inset, 1.0-inset)).rgb;
             vec3 light=(lightA+lightB+lightC)/3.0;
             float brightness = smoothstep(0.12, 0.8, dot(light, vec3(0.2126, 0.7152, 0.0722)));
             vec2 p = delta / LensRadius;

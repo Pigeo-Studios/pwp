@@ -248,8 +248,8 @@ public final class ScopeFramebufferPrototype {
         double depthClearValue = org.lwjgl.opengl.GL11.glGetDouble(org.lwjgl.opengl.GL11.GL_DEPTH_CLEAR_VALUE);
         // Preserve the main view's wider frustum/chunk visibility list: only the
         // projection narrows. Extra culling work is preferable to missing chunks.
-        // PWP: от бедра картинка сдвинута так, что точка под перекрестием — в центре линзы (HipLens.offset)
-        float[] hipOffset = HipLens.offset(progress);
+        // PWP: картинка сдвинута так, что точка под перекрестием — в центре линзы (HipLens.offset), и в ADS тоже
+        float[] hipOffset = HipLens.offset();
         Matrix4f scopeProjection = new Matrix4f()
                 .translation(hipOffset[0], hipOffset[1], 0)
                 .scale(magnification, magnification, 1)

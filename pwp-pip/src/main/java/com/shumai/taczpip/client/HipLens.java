@@ -5,7 +5,7 @@ import com.shumai.taczpip.PrototypeConfig;
 /**
  * PWP: прицел от бедра. Без прицеливания линза показывает увеличенную картинку того, что под перекрестием,
  * через маленький «туннель» (выходной зрачок, как при взгляде в оптику издалека); в ADS туннель раскрывается
- * до полной линзы, а картинка уходит к центру экрана, как в оригинале.
+ * до полной линзы. Картинка всегда привязана к центру линзы ({@link #offset}), не к центру экрана.
  *
  * <p>Центр линзы берётся с прошлого кадра: второй проход мира рисуется до рук, а положение линзы известно
  * только после отрисовки модели прицела.
@@ -13,6 +13,8 @@ import com.shumai.taczpip.PrototypeConfig;
 public final class HipLens {
     private static float centerX = .5f, centerY = .5f;
     private static boolean known;
+    /** Центр линзы (доли экрана), под который нарисован текущий кадр мира в линзе. */
+    private static float renderedX = .5f, renderedY = .5f;
 
     private HipLens() {}
 
@@ -40,13 +42,40 @@ public final class HipLens {
     }
 
     /**
-     * Сдвиг картинки в NDC: точка под перекрестием встаёт в центр линзы. В полном ADS сдвиг ноль (как в оригинале).
+     * Сдвиг картинки в NDC: точка под перекрестием (туда TaCZ пускает пулю — по взгляду) встаёт в центр линзы, где
+     * модель рисует сетку. И от бедра, и в ADS: стоя окуляр в ADS почти в центре экрана и сдвиг около нуля, а при
+     * приседе и лёжа ганпак наклоняет ствол (состояние «slide», TaCZ Tweaks), окуляр уходит из центра — у оригинала
+     * (в ADS сдвиг ноль) сетка тогда показывала ниже точки попадания, «пули летят выше».
      */
-    public static float[] offset(float progress) {
-        if (!enabled() || !known) return new float[] {0, 0};
-        float weight = 1 - Math.max(0, Math.min(1, progress));
-        float x = clamp(centerX * 2 - 1), y = clamp(centerY * 2 - 1);
-        return new float[] {x * weight, y * weight};
+    public static float[] offset() {
+        float x = known ? clamp(centerX * 2 - 1) : 0, y = known ? clamp(centerY * 2 - 1) : 0;
+        renderedX = (x + 1) / 2;
+        renderedY = (y + 1) / 2;
+        return new float[] {x, y};
+    }
+
+    /**
+     * Досдвиг выборки картинки при наложении (доли экрана, {@code ImageShift} шейдера): мир рисуется до рук по
+     * центру линзы прошлого кадра ({@link #offset}), а линза этого кадра уже сместилась (раскачка, отдача, вход в
+     * ADS). Без досдвига картинка отстаёт на кадр и сетка на миг показывает мимо точки попадания.
+     */
+    public static float[] imageShift(LensBounds b) {
+        if (b == null || !b.valid() || !Float.isFinite(b.x()) || !Float.isFinite(b.y())) return new float[] {0, 0};
+        return new float[] {renderedX - unit(b.x()), renderedY - unit(b.y())};
+    }
+
+    /** Первая годная линза кадра — для наложения без эффектов линзы (один проход на все окуляры). */
+    public static float[] imageShift(LensBounds[] bounds) {
+        if (bounds != null) {
+            for (LensBounds b : bounds) {
+                if (b != null && b.valid() && Float.isFinite(b.x()) && Float.isFinite(b.y())) return imageShift(b);
+            }
+        }
+        return new float[] {0, 0};
+    }
+
+    private static float unit(float v) {
+        return Math.max(0, Math.min(1, v));
     }
 
     /** «Зрачок» без прицеливания: не меньше доли {@code hipOpening} линзы, по центру линзы. */

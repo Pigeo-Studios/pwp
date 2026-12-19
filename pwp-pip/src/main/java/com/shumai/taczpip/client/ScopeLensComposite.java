@@ -191,6 +191,9 @@ public final class ScopeLensComposite {
             RenderSystem.stencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_KEEP);
             RenderSystem.stencilFunc(GL11.GL_LESS, 127, 0xff);
             if (!PrototypeConfig.LENS_EFFECTS.get() || target == null) {
+                // PWP: досдвиг картинки к линзе этого кадра (HipLens.imageShift)
+                float[] shift = HipLens.imageShift(lensBounds);
+                ScopeImageShader.get().safeGetUniform("ImageShift").set(shift[0], shift[1]);
                 drawQuad(); // Exact legacy texture sample and stencil path with effects disabled.
             } else {
                 // Keep separate geometry/parameters for each optical ocular (including hybrids).
@@ -205,6 +208,9 @@ public final class ScopeLensComposite {
                             && bounds.y() <= 1;
                     var imageShader = ScopeImageShader.get();
                     imageShader.safeGetUniform("OpticsEnabled").set(valid ? 1f : 0f);
+                    // PWP: досдвиг картинки к этой линзе в этом кадре (HipLens.imageShift)
+                    float[] shift = valid ? HipLens.imageShift(bounds) : HipLens.imageShift(lensBounds);
+                    imageShader.safeGetUniform("ImageShift").set(shift[0], shift[1]);
                     if (valid) {
                         imageShader.safeGetUniform("LensCenter").set(bounds.x(), bounds.y());
                         imageShader.safeGetUniform("LensRadius").set(bounds.rx(), bounds.ry());
@@ -329,6 +335,7 @@ public final class ScopeLensComposite {
             }
         } finally {
             ScopeImageShader.get().safeGetUniform("OpticsEnabled").set(0f);
+            ScopeImageShader.get().safeGetUniform("ImageShift").set(0f, 0f);
             ScopeImageShader.get().safeGetUniform("IdleGlass").set(0f);
             ScopeImageShader.get().safeGetUniform("PupilLimited").set(0f);
             ScopeImageShader.get().safeGetUniform("MaskDebug").set(0.0f);

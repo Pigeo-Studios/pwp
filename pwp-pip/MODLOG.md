@@ -30,6 +30,13 @@
    есть), во втором проходе от бедра нет частиц и блоков-сущностей (`hipParticles`/`hipBlockEntities` = false,
    `ScopeFramebufferPrototype.skipParticles/skipBlockEntities`). Прицеливание не тронуто (каждый кадр, всё рисуется).
    `ModList.isLoaded` (embeddium/rubidium/acceleratedrendering/oculus/DH) — один раз, не каждый кадр.
+10. Сетка = точка попадания (18.12.2026): сдвиг картинки к центру линзы (`HipLens.offset`) — и в ADS, не только от
+   бедра. У оригинала в ADS увеличение шло вокруг центра экрана; при приседе и лёжа ганпак наклоняет ствол («slide»,
+   TaCZ Tweaks), окуляр уходит из центра, и сетка показывала ниже точки, куда TaCZ пускает пулю (по взгляду).
+11. Линза без отставания на кадр (18.12.2026): мир рисуется до рук по центру линзы прошлого кадра, при наложении
+   шейдер `scope_image` досдвигает все выборки картинки на `ImageShift` = центр, под который рисовали
+   (`HipLens.offset`), минус центр линзы этого кадра (`HipLens.imageShift`); первый кадр ADS тоже верный. Защита
+   луча прицеливания от искажений (`aimGuard`) — вокруг центра линзы, не экрана. В GLSL — только ASCII.
 
 ## Обновил TaCZ — сверь
 `BedrockAttachmentModel.renderOcularAndDivision/renderTempPart`, `BedrockGunModel.render` (вызов
