@@ -29,6 +29,17 @@ public final class CosmeticsUiFixtures {
         UiGallery.register(
                 "cosmetics.skins.knives",
                 () -> SkinInventoryScreen.preview(source(1500), SkinInventoryScreen.Filter.KNIFE));
+        // макеты «Моего вида» (docs/ui-mocks/looks.md): три варианта на оценку владельцу
+        UiGallery.register("cosmetics.mock.looks.a", com.pwp.cosmetics.gui.mock.LooksMockA::new);
+        UiGallery.register("cosmetics.mock.looks.b", com.pwp.cosmetics.gui.mock.LooksMockB::new);
+        UiGallery.register("cosmetics.mock.looks.c", com.pwp.cosmetics.gui.mock.LooksMockC::new);
+    }
+
+    /** Ответ {@code arsenal} фикстуры целиком — из него макеты «Моего вида» ({@code gui/mock}) берут титулы и нашивки. */
+    public static JsonObject looksData() {
+        SkinInventoryScreen.Source s = source(1500);
+        s.request();
+        return s.poll();
     }
 
     /** Ножевой кейс как его отдаёт сервер (тип {@code cases}): проценты — по {@code CaseOdds}. */

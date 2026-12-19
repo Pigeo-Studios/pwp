@@ -229,7 +229,7 @@ public class SkinInventoryScreen extends Screen {
     }
 
     /** Предмет витрины (из ответа core). */
-    record Item(
+    public record Item(
             String id,
             String name,
             String slot,
@@ -255,7 +255,7 @@ public class SkinInventoryScreen extends Screen {
         }
 
         /** Скрытая награда, которой ещё нет: имя и условие не показываем — «???» и подсказка. */
-        boolean secret() {
+        public boolean secret() {
             return hidden && !owned;
         }
     }
@@ -812,7 +812,7 @@ public class SkinInventoryScreen extends Screen {
         }
     }
 
-    static List<Item> parse(JsonObject o) {
+    public static List<Item> parse(JsonObject o) {
         List<Item> out = new ArrayList<>();
         if (!o.has("items") || !o.get("items").isJsonArray()) return out;
         for (JsonElement e : o.getAsJsonArray("items")) {
@@ -916,7 +916,7 @@ public class SkinInventoryScreen extends Screen {
     }
 
     /** Имя для экрана: тексты заработанных — из lang, остальное — из каталога. */
-    static Component name(Item it) {
+    public static Component name(Item it) {
         if (it.secret()) return Component.translatable("pwp_cosmetics.hidden.name");
         String fb = it.name().isEmpty() ? it.id() : it.name();
         if (CosmeticRules.TITLE.equals(it.slot())) return CosmeticBadges.title(it.id(), fb);
@@ -930,7 +930,7 @@ public class SkinInventoryScreen extends Screen {
     }
 
     /** «Как получить» полностью (панель, подсказка). */
-    private static Component how(Item it) {
+    public static Component how(Item it) {
         if (com.pwp.api.cosmetics.KnifeSkin.SLOT.equals(it.slot())
                 || com.pwp.api.cosmetics.GunFinish.SLOT.equals(it.slot()))
             return Component.translatable("pwp_cosmetics.how.case");
@@ -990,7 +990,7 @@ public class SkinInventoryScreen extends Screen {
     }
 
     /** Число с пробелами между тысячами («10 000»), как в остальных экранах PWP. */
-    static String fmt(long n) {
+    public static String fmt(long n) {
         return String.format(Locale.ROOT, "%,d", n).replace(',', ' ');
     }
 
@@ -1053,7 +1053,7 @@ public class SkinInventoryScreen extends Screen {
         }
     }
 
-    static int rarityColor(String rarity) {
+    public static int rarityColor(String rarity) {
         com.pwp.api.cosmetics.CaseGrade grade = com.pwp.api.cosmetics.CaseGrade.of(rarity);
         if (grade != null) return grade.color;
         return switch (rarity == null ? "" : rarity) {
@@ -1066,7 +1066,7 @@ public class SkinInventoryScreen extends Screen {
     }
 
     /** Цвет текста редкости на тёмном фоне (цвета редкости темы — для полос, текстом они тусклые). */
-    static int rarityText(String rarity) {
+    public static int rarityText(String rarity) {
         int c = rarityColor(rarity);
         return c == Colors.RARITY_COMMON ? PWPTheme.Text.HEADING : Colors.lerp(c, 0xFFFFFFFF, 0.3F);
     }
@@ -1399,7 +1399,7 @@ public class SkinInventoryScreen extends Screen {
      * цвета редкости (крупно, если влезает). Нет модели/значка — значок слота цвета редкости (никогда не «missing
      * texture»). {@code dim} — закрытый предмет (приглушённо).
      */
-    static void drawPreview(GuiGraphics g, Font font, Item it, Rect box, boolean big, boolean dim, float o) {
+    public static void drawPreview(GuiGraphics g, Font font, Item it, Rect box, boolean big, boolean dim, float o) {
         if (box.w() <= 0 || box.h() <= 0) return;
         int rc = rarityText(it.rarity());
         int tint = UIDraw.fade(dim ? Colors.lerp(rc, 0xFF000000, 0.45F) : rc, o);
@@ -1460,7 +1460,7 @@ public class SkinInventoryScreen extends Screen {
     }
 
     /** Замочек 7×8 px (в атласе иконок замка нет). */
-    static void lock(GuiGraphics g, int x, int y, int color) {
+    public static void lock(GuiGraphics g, int x, int y, int color) {
         UIDraw.rect(g, Rect.of(x + 2, y, 3, 1), color);
         UIDraw.rect(g, Rect.of(x + 1, y + 1, 1, 3), color);
         UIDraw.rect(g, Rect.of(x + 5, y + 1, 1, 3), color);

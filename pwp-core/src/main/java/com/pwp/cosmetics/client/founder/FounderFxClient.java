@@ -59,6 +59,12 @@ public final class FounderFxClient {
     private static final Set<UUID> ACTIVE = new HashSet<>();
     private static final Map<UUID, Wing> WINGS = new HashMap<>();
 
+    /**
+     * «Чистый кадр»: пока true, у своего игрока частиц основателя нет (споры, пыль, угли висели розовыми квадратами
+     * в кадре съёмки). Ставит «Режиссёр» из pwp-game; читается раз в тик клиента.
+     */
+    public static java.util.function.BooleanSupplier quiet = () -> false;
+
     /** Первый список после входа — без вспышек (иначе вспыхнут все, кто уже горел). */
     private static boolean primed;
 
@@ -141,7 +147,10 @@ public final class FounderFxClient {
             w.moving = FounderFx.approach(w.moving, Mth.clamp(speed / 0.6F, 0F, 1F), 0.2F);
             w.crouch = FounderFx.approach(w.crouch, p.isCrouching() ? 1F : 0F, 0.3F);
             w.phase += FounderFx.flapFreq(w.air, w.moving);
-            if (ps != ParticleStatus.MINIMAL && mc.player != null && p.distanceToSqr(mc.player) < FX_RANGE * FX_RANGE)
+            if (ps != ParticleStatus.MINIMAL
+                    && mc.player != null
+                    && !(p == mc.player && quiet.getAsBoolean())
+                    && p.distanceToSqr(mc.player) < FX_RANGE * FX_RANGE)
                 particles(level, p, w, ps == ParticleStatus.DECREASED);
         }
     }

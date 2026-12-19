@@ -57,7 +57,15 @@ public final class HubCovers {
 
     /** Предмет медленно вращается справа; без предмета — силуэт значка. */
     public static PwpHub.Cover spinningItem(UIIcon fallback) {
+        // угол копится по шагу кадра: от наведения меняется скорость, а не множитель всего прошедшего времени
+        // (иначе при наведении угол прыгал на тысячи градусов — «миллион оборотов»)
+        float[] angleDeg = {0F};
+        long[] lastMs = {Util.getMillis()};
         return (g, r, hover, alpha, px, py) -> {
+            long now = Util.getMillis();
+            float dt = Math.min(0.1F, Math.max(0F, (now - lastMs[0]) / 1000F));
+            lastMs[0] = now;
+            angleDeg[0] = (angleDeg[0] + dt * SPIN_DEG_PER_S * (1F + hover)) % 360F;
             ItemStack stack = showcaseItem();
             if (stack == null) {
                 HubTile.iconCover(g, r, fallback, hover, alpha, px, py);
@@ -66,8 +74,7 @@ public final class HubCovers {
             float size = Math.min(r.h() * 0.95F, r.w() * 0.55F) * (1F + 0.08F * hover);
             int cx = r.right() - Math.round(size * 0.62F) + Math.round(px * 5F);
             int cy = r.y() + Math.round(r.h() * 0.42F) + Math.round(py * 3F);
-            float angle = (Util.getMillis() % 360_000L) / 1000F * SPIN_DEG_PER_S * (1F + hover);
-            spin(g, stack, cx, cy, size, angle, 18F);
+            spin(g, stack, cx, cy, size, angleDeg[0], 18F);
         };
     }
 
