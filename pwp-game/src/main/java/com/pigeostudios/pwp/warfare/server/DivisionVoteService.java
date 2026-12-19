@@ -81,7 +81,10 @@ public final class DivisionVoteService {
                 ? Division.MapSize.of(data.match.mapSizeBlocks, data.match.mapSizeBlocks)
                 : null;
         return DivisionPlan.candidates(
-                blue ? data.vehicles.blueDivisions : data.vehicles.redDivisions, data.match.gameMode, size);
+                blue ? data.vehicles.blueDivisions : data.vehicles.redDivisions,
+                data.match.gameMode,
+                size,
+                com.pwp.api.ServerRole.settings().community().lowOnlineBattle());
     }
 
     /** Раз в секунду до боя: открыть голосование, позвать игроков, подвести итог. */

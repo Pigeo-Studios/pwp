@@ -98,6 +98,14 @@ public final class LayerPool {
         return List.copyOf(out);
     }
 
+    /**
+     * «Бой вместо разминки» ({@code community.lowOnlineBattle}): слои разминки убираются, и при 1–5 игроках сидинг
+     * берёт малый бой («Плацдарм»). Кроме разминки ничего нет — список как есть (лучше разминка, чем ничего).
+     */
+    public static List<Layer> battleInsteadOfWarmup(List<Layer> layers) {
+        return soft(layers == null ? List.of() : layers, l -> !l.warmup());
+    }
+
     /** Ротация без голосования: следующий слой (первый вариант). null — слоёв нет. */
     public static Layer next(Request r, Random rnd) {
         List<Layer> c = candidates(r, rnd);

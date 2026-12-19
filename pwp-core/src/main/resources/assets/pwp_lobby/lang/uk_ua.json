@@ -62,7 +62,7 @@
     "pwp_lobby.msg.match_unavailable": "Матч недоступний для підключення",
     "pwp_lobby.msg.queue_admitted": "Місце звільнилося — переносимо в матч",
     "pwp_lobby.msg.seeding": "У лобі %s гравців (менше %s) — поки лише малі режими",
-    "pwp_lobby.msg.seeding_warmup": "У лобі %s — розминка. З %s гравців — бій через %s хв",
+    "pwp_lobby.msg.seeding_warmup": "У лобі %s — розминка. З %s гравців — бій не пізніше ніж за %s хв",
     "pwp_lobby.msg.queue_expired": "Очікування 15 хвилин — ви вийшли з черги. Станьте знову з меню лобі",
     "pwp_lobby.msg.queue_position": "Черга в матч: %s з %s",
     "pwp_lobby.msg.queue_joined": "Матч заповнений (%2$s/%3$s) — ви %1$s-й у черзі, перенесемо автоматично",

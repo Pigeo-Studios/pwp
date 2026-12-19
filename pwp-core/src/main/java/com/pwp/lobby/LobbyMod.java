@@ -67,7 +67,8 @@ public class LobbyMod {
         boolean micro = false;
         for (MapConfig m : maps) {
             var declared = m == null || m.modes == null ? null : m.modes.keySet();
-            warmup |= com.pwp.api.match.GameModes.declared(declared, com.pwp.api.match.GameModes.WARMUP);
+            warmup |= com.pwp.api.match.GameModes.declared(declared, com.pwp.api.match.GameModes.WARMUP)
+                    && !com.pwp.api.ServerRole.settings().community().lowOnlineBattle();
             micro |= com.pwp.api.match.GameModes.declared(declared, com.pwp.api.match.GameModes.MICRO);
         }
         return new boolean[] {warmup, micro};
@@ -82,7 +83,10 @@ public class LobbyMod {
         int online = server == null ? 0 : com.pwp.api.bot.Bots.slotCount(server);
         int below = com.pwp.api.ServerRole.settings().community().seedingBelow();
         // «Плацдарм» — до 20 игроков: при большем онлайне его нет в голосовании (Seeding.withinPlayerCap)
-        var seeded = com.pwp.api.match.Seeding.modes(modes, declared, online, below);
+        // «бой вместо разминки» (community.lowOnlineBattle) — разминку не ставить, сидинг берёт малый бой
+        var seeded = com.pwp.api.ServerRole.settings().community().lowOnlineBattle()
+                ? com.pwp.api.match.Seeding.modes(modes, online, below)
+                : com.pwp.api.match.Seeding.modes(modes, declared, online, below);
         if (seeded.size() == 1 && seeded.get(0) == com.pwp.api.match.GameModes.WARMUP) {
             broadcastPwp(
                     ChatFormatting.AQUA,
@@ -280,7 +284,10 @@ public class LobbyMod {
                         .seeding(
                                 MatchAllocator.getMinPlayers(),
                                 com.pwp.api.ServerRole.settings().community().seedingBelow(),
-                                com.pwp.api.match.Seeding.WARMUP_BELOW);
+                                // «бой вместо разминки»: разминки нет — малый бой с первого игрока
+                                com.pwp.api.ServerRole.settings().community().lowOnlineBattle()
+                                        ? 1
+                                        : com.pwp.api.match.Seeding.WARMUP_BELOW);
                 net.minecraft.server.MinecraftServer srv =
                         net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
                 if (srv != null) hb.players(srv);

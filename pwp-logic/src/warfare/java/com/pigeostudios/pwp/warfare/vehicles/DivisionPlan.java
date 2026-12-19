@@ -33,19 +33,36 @@ public final class DivisionPlan {
      */
     public static Division choose(
             List<Division> divisions, String requestedId, String mode, Division.MapSize size, Random rng) {
+        return choose(divisions, requestedId, mode, size, false, rng);
+    }
+
+    /** Как {@link #choose}; {@code richSmall} — малый бой с дивизиями средней карты ({@link #sizeFor}). */
+    public static Division choose(
+            List<Division> divisions,
+            String requestedId,
+            String mode,
+            Division.MapSize size,
+            boolean richSmall,
+            Random rng) {
         if (divisions == null || divisions.isEmpty()) return null;
-        size = sizeFor(mode, size);
+        size = sizeFor(mode, size, richSmall);
         if (requestedId != null && !requestedId.isBlank()) {
             for (Division d : divisions) if (d.id().equalsIgnoreCase(requestedId.trim())) return d;
         }
-        List<Division> from = candidates(divisions, mode, size);
+        List<Division> from = candidates(divisions, mode, size, richSmall);
         return from.get(rng.nextInt(from.size()));
     }
 
     /** Из чего выбирать: подходящие режиму и размеру карты, а если таких нет — все. */
     public static List<Division> candidates(List<Division> divisions, String mode, Division.MapSize size) {
+        return candidates(divisions, mode, size, false);
+    }
+
+    /** Как {@link #candidates(List, String, Division.MapSize)}; {@code richSmall} — см. {@link #sizeFor}. */
+    public static List<Division> candidates(
+            List<Division> divisions, String mode, Division.MapSize size, boolean richSmall) {
         if (divisions == null || divisions.isEmpty()) return List.of();
-        Division.MapSize s = sizeFor(mode, size);
+        Division.MapSize s = sizeFor(mode, size, richSmall);
         List<Division> fitting = new ArrayList<>();
         for (Division d : divisions) if (d.fits(mode, s)) fitting.add(d);
         return fitting.isEmpty() ? divisions : fitting;
@@ -57,7 +74,17 @@ public final class DivisionPlan {
      * иначе — как есть.
      */
     public static Division.MapSize sizeFor(String mode, Division.MapSize size) {
-        return GameModes.isSmall(mode) ? Division.MapSize.SMALL : size;
+        return sizeFor(mode, size, false);
+    }
+
+    /**
+     * {@code richSmall} ({@code community.lowOnlineBattle}: мало онлайна, малый бой вместо разминки) — малому режиму
+     * дивизии средней карты ({@link Division.MapSize#MEDIUM}: лёгкая, общевойсковая, механизированная…), чтобы
+     * техники было побольше; танковые (только {@code LARGE}) всё равно не выпадают. Разминку не трогает.
+     */
+    public static Division.MapSize sizeFor(String mode, Division.MapSize size, boolean richSmall) {
+        if (!GameModes.isSmall(mode)) return size;
+        return richSmall && !GameModes.isWarmup(mode) ? Division.MapSize.MEDIUM : Division.MapSize.SMALL;
     }
 
     /** Порядок категорий в {@link #everything}: от логистики к авиации, как площадки стоят в мейне. */

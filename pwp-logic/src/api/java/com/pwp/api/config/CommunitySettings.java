@@ -19,9 +19,15 @@ import java.util.List;
  *   "reservedSlots": 4,          // слоты матча сверх публичного лимита — для модераторов и выше
  *   "chatFilter": true,          // мат/оскорбления — звёздочки (список — config/pwp_chat_filter.txt)
  *   "chatMessagesPer5s": 4,      // антиспам; повтор того же сообщения за 30 с — тоже отказ
- *   "vehicleClaim": true         // технику, которую повёл отряд, водит только этот отряд
+ *   "vehicleClaim": true,        // технику, которую повёл отряд, водит только этот отряд
+ *   "lowOnlineBattle": false     // мало онлайна: вместо «Разминки» — «Плацдарм» с дивизиями средней карты
  * }
  * </pre>
+ *
+ * <p>{@code lowOnlineBattle} — для сервера, где онлайн редко доходит до боя: при 1–5 игроках лобби не ставит
+ * «Разминку» (одна точка, без счёта), а сразу запускает обычный малый бой («Плацдарм» — точки, тикеты, статистика), и
+ * в малом бою дивизии выбираются как на средней карте (БТР/БМП, а не только лёгкие машины). Файл читают и лобби (слои),
+ * и матч (дивизии) — включать в обоих.
  */
 public record CommunitySettings(
         int afkKickMinutes,
@@ -32,9 +38,10 @@ public record CommunitySettings(
         int reservedSlots,
         boolean chatFilter,
         int chatMessagesPer5s,
-        boolean vehicleClaim) {
+        boolean vehicleClaim,
+        boolean lowOnlineBattle) {
 
-    public static final CommunitySettings DEFAULT = new CommunitySettings(10, 60, 60, 60, 12, 4, true, 4, true);
+    public static final CommunitySettings DEFAULT = new CommunitySettings(10, 60, 60, 60, 12, 4, true, 4, true, false);
 
     public CommunitySettings {
         afkKickMinutes = clamp(afkKickMinutes, 0, 240);
@@ -57,6 +64,7 @@ public record CommunitySettings(
         o.addProperty("chatFilter", chatFilter);
         o.addProperty("chatMessagesPer5s", chatMessagesPer5s);
         o.addProperty("vehicleClaim", vehicleClaim);
+        o.addProperty("lowOnlineBattle", lowOnlineBattle);
         return o;
     }
 
@@ -73,7 +81,8 @@ public record CommunitySettings(
                 integer(o, "reservedSlots", d.reservedSlots, warnings),
                 bool(o, "chatFilter", d.chatFilter, warnings),
                 integer(o, "chatMessagesPer5s", d.chatMessagesPer5s, warnings),
-                bool(o, "vehicleClaim", d.vehicleClaim, warnings));
+                bool(o, "vehicleClaim", d.vehicleClaim, warnings),
+                bool(o, "lowOnlineBattle", d.lowOnlineBattle, warnings));
     }
 
     private static boolean bool(JsonObject o, String key, boolean def, List<String> warnings) {

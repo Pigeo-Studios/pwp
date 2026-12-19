@@ -44,8 +44,19 @@ class CommunitySettingsTest {
     }
 
     @Test
+    void lowOnlineBattleIsOffByDefaultAndReadsBack() {
+        assertFalse(CommunitySettings.DEFAULT.lowOnlineBattle());
+        List<String> w = new ArrayList<>();
+        CommunitySettings c = CommunitySettings.fromJson(
+                JsonParser.parseString("{\"lowOnlineBattle\":true}").getAsJsonObject(), w);
+        assertTrue(c.lowOnlineBattle());
+        assertTrue(CommunitySettings.fromJson(c.toJson(), w).lowOnlineBattle());
+        assertTrue(w.isEmpty(), w.toString());
+    }
+
+    @Test
     void withersKeepCommunity() {
-        CommunitySettings c = new CommunitySettings(0, 0, 0, 0, 0, 0, false, 0, false);
+        CommunitySettings c = new CommunitySettings(0, 0, 0, 0, 0, 0, false, 0, false, true);
         ServerSettings s =
                 new ServerSettings(ServerSettings.Role.AUTO, LobbySettings.DEFAULT, false, "t", 25566, "", c, "h", "");
         assertEquals(c, s.withPrewarm(true).community());

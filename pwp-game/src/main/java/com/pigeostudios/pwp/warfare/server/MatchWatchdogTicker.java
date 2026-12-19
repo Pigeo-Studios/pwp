@@ -92,11 +92,7 @@ public final class MatchWatchdogTicker {
     /** Разминка набрала на бой: отсчёт с уведомлениями, в конце — все в лобби. true — матч завершён. */
     private static boolean tickWarmup(MinecraftServer server, boolean battle, boolean paused) {
         int online = com.pwp.api.bot.Bots.slotCount(server);
-        var step = WARMUP.step(
-                GameClock.serverTicks(server),
-                battle,
-                com.pwp.api.match.Seeding.warmupOver(com.pwp.api.match.GameModes.WARMUP.id(), online),
-                paused);
+        var step = WARMUP.step(GameClock.serverTicks(server), battle, online, paused);
         String time = com.pwp.api.match.WarmupCountdown.clock(step.secondsLeft());
         switch (step.event()) {
             case NONE -> {}
@@ -104,6 +100,10 @@ public final class MatchWatchdogTicker {
                 LOG.info("Разминка: {} игроков — конец через {}", online, time);
                 announce(server, "pwpwarfare.match.warmup_countdown", online, time);
                 toast("pwpwarfare.notify.warmup_countdown");
+            }
+            case SHORTENED -> {
+                LOG.info("Разминка: уже {} игроков — конец раньше, через {}", online, time);
+                announce(server, "pwpwarfare.match.warmup_shortened", online, time);
             }
             case REMINDER -> {
                 announce(server, "pwpwarfare.match.warmup_left", time);

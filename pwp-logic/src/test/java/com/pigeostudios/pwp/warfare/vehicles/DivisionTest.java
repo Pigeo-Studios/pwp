@@ -138,6 +138,25 @@ class DivisionTest {
         assertEquals(MapSize.SMALL, DivisionPlan.sizeFor("MICRO", MapSize.MEDIUM));
     }
 
+    @Test
+    void lowOnlineBattleGivesSmallModeMediumDivisions() {
+        Division light = new Division("usa", "light", "Light", Set.of(), Set.of(MapSize.SMALL), List.of());
+        Division mech = new Division("usa", "mech", "Mech", Set.of(), Set.of(MapSize.MEDIUM, MapSize.LARGE), List.of());
+        Division armor = new Division("usa", "armor", "Armor", Set.of(), Set.of(MapSize.LARGE), List.of());
+        List<Division> all = List.of(light, mech, armor);
+        for (int seed = 0; seed < 20; seed++) {
+            assertEquals(
+                    "mech",
+                    DivisionPlan.choose(all, null, "micro", MapSize.LARGE, true, new Random(seed))
+                            .id(),
+                    "больше техники, но не танковая");
+        }
+        assertEquals(List.of(mech), DivisionPlan.candidates(all, "micro", MapSize.LARGE, true));
+        assertEquals(MapSize.MEDIUM, DivisionPlan.sizeFor("micro", MapSize.LARGE, true));
+        assertEquals(MapSize.SMALL, DivisionPlan.sizeFor("warmup", MapSize.LARGE, true), "разминку не трогает");
+        assertEquals(MapSize.LARGE, DivisionPlan.sizeFor("aas", MapSize.LARGE, true), "большой бой не трогает");
+    }
+
     private static Random rng() {
         return new Random(7);
     }

@@ -369,8 +369,14 @@ public class WarfareWorldData extends SavedData {
                 ? com.pigeostudios.pwp.warfare.vehicles.Division.MapSize.of(
                         this.match.mapSizeBlocks, this.match.mapSizeBlocks)
                 : null;
+        // community.lowOnlineBattle: малый бой при малом онлайне — дивизии средней карты (больше техники)
         var chosen = com.pigeostudios.pwp.warfare.vehicles.DivisionPlan.choose(
-                list, requested, this.match.gameMode, size, new Random());
+                list,
+                requested,
+                this.match.gameMode,
+                size,
+                com.pwp.api.ServerRole.settings().community().lowOnlineBattle(),
+                new Random());
         if (blue) {
             this.vehicles.blueDivision = chosen;
             this.match.blueDivision = chosen == null ? "" : chosen.id();

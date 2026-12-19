@@ -68,6 +68,19 @@ class LayerPoolTest {
     }
 
     @Test
+    void battleInsteadOfWarmupGivesBridgeheadToFewPlayers() {
+        List<Layer> noWarm = LayerPool.battleInsteadOfWarmup(layers);
+        assertFalse(noWarm.stream().anyMatch(Layer::warmup));
+        for (int online = 1; online <= 5; online++) {
+            List<Layer> c = LayerPool.candidates(req(noWarm, online, 12, List.of(), Set.of()), new Random(online));
+            assertEquals(List.of("a_micro"), ids(c), "online " + online);
+        }
+        // кроме разминки слоёв нет — оставить её
+        List<Layer> only = List.of(layer("a_warmup", "a", "warmup"));
+        assertEquals(only, LayerPool.battleInsteadOfWarmup(only));
+    }
+
+    @Test
     void normalVoteHasThreeDistinctOptionsWithoutSkirmishWarmupOrEvent() {
         for (int seed = 0; seed < 200; seed++) {
             List<Layer> c = LayerPool.candidates(req(layers, 40, 12, List.of(), Set.of()), new Random(seed));

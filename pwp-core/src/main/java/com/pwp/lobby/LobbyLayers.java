@@ -49,6 +49,10 @@ public final class LobbyLayers {
     public static synchronized List<Layer> candidates(int online, int seedingBelow) {
         LayerSettings s = reload();
         List<Layer> all = MapRegistry.votableLayers();
+        // «бой вместо разминки» (community.lowOnlineBattle): при 1–5 игроках сидинг возьмёт «Плацдарм»
+        if (com.pwp.api.ServerRole.settings().community().lowOnlineBattle()) {
+            all = LayerPool.battleInsteadOfWarmup(all);
+        }
         if (!s.next().isEmpty()) {
             Layer forced = LayerPool.find(all, s.next());
             if (forced != null) return List.of(forced);
