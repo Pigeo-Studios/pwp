@@ -28,7 +28,7 @@ import org.slf4j.LoggerFactory;
 public final class KeyDefaultsMigration {
     private static final Logger LOG = LoggerFactory.getLogger(KeyDefaultsMigration.class);
     /** Версия правки: новая правка — новое число (флаг хранит последнюю применённую). */
-    private static final String VERSION = "8";
+    private static final String VERSION = "9";
 
     private static boolean done;
 
@@ -60,6 +60,7 @@ public final class KeyDefaultsMigration {
             if (from < 6) changed |= version6(mc);
             if (from < 7) changed |= version7(mc);
             if (from < 8) changed |= version8(mc);
+            if (from < 9) changed |= version9(mc);
             if (changed) {
                 KeyMapping.resetMapping();
                 mc.options.save();
@@ -174,6 +175,146 @@ public final class KeyDefaultsMigration {
             changed |= move(find(mc, d[0]), InputConstants.getKey(d[1]), InputConstants.getKey(d[2]));
         }
         return changed;
+    }
+
+    /**
+     * Версия 9 (19.12): одна клавиша — одно действие у сборки целиком.
+     * <ul>
+     *   <li>V — голос рядом, как задумано с версии 5: на V стояло меню SVC ({@code key.voice_chat}), а говорить —
+     *       {@code key.push_to_talk} (в сборке — боковая кнопка мыши). Меню SVC и ловушки SBW уходят с V на свободную
+     *       клавишу, микрофон с прежней привязки (Mouse 4 сборки или Caps Lock SVC) — на V. В {@code options.txt}
+     *       сборки меню SVC стояло на нампаде 4, и шаг 5 чистил не V, а нампад: ближний бой и зум с V снимаются здесь.
+     *   <li>Клавиши раций (B, G, нампад, V) — только рации: чужие привязки уходят на свободные клавиши
+     *       (KeybindAtlas сборки стоял на нампаде 1).
+     *   <li>E — наклон вправо: инвентарь уходит на U (решение владельца 19.12), туда же с I, где список отряда (версия 7).
+     *       Высадка пассажиров SBW с U — на свободную клавишу.
+     *   <li>K — меню отряда: тепловизор SBW на свободную клавишу. PageUp/PageDown — ответ на запросы: чувствительность
+     *       SBW снимается. Отладка и настройки FCP снимаются с клавиш PWP (F6 — админ-панель, F8 — голосование).
+     *   <li>Повтор версии 8: на стенде её результат откатывали копии {@code options.txt} (съёмка), а флаг оставался.
+     *       Шаг переносит только старые привязки, повторять его безопасно.
+     * </ul>
+     */
+    private static boolean version9(Minecraft mc) {
+        boolean changed = version8(mc);
+        InputConstants.Key none = InputConstants.UNKNOWN;
+        InputConstants.Key v = key("v");
+        InputConstants.Key period = key("period");
+        InputConstants.Key semicolon = key("semicolon");
+        InputConstants.Key apostrophe = key("apostrophe");
+        InputConstants.Key caps = key("caps.lock");
+        InputConstants.Key lBracket = key("left.bracket");
+        InputConstants.Key rBracket = key("right.bracket");
+
+        // меню SVC — с V и с клавиш PWP (в options.txt сборки оно на нампаде 4, где прямая рация)
+        KeyMapping menu = find(mc, "key.voice_chat");
+        if (menu != null && !menu.isUnbound() && (menu.getKey().equals(v) || onPwpKey(mc, menu))) {
+            changed |= moveToFree(mc, "key.voice_chat", menu.getKey(), period, semicolon);
+        }
+        // V: ловушки SBW — на свободную, остальное с V — прочь, микрофон «рядом» — сюда
+        KeyMapping ptt = find(mc, "key.push_to_talk");
+        InputConstants.Key mouse4 = InputConstants.getKey("key.mouse.4");
+        if (ptt != null && (ptt.getKey().equals(mouse4) || ptt.getKey().equals(caps))) {
+            changed |= moveToFree(mc, "key.superbwarfare.release_decoy", v, caps, period, semicolon);
+            changed |= clearKey(mc, v, ptt);
+            if (isFree(mc, ptt, v)) changed |= move(ptt, ptt.getKey(), v);
+        }
+        // клавиши раций — только рации: B, G, нампад (KeybindAtlas сборки стоит на нампаде 1)
+        for (KeyMapping k : mc.options.keyMappings) {
+            String n = k.getName();
+            if (!k.isUnbound()
+                    && (n.equals("key.pwpwarfare.squad_ptt")
+                            || n.equals("key.pwpwarfare.command_ptt")
+                            || n.startsWith("key.pwpwarfare.direct_ptt_"))) {
+                changed |= clearKey(mc, k.getKey(), k);
+            }
+        }
+
+        // инвентарь на U: с E, если там наклон, или с I, если там список отряда
+        InputConstants.Key u = key("u");
+        InputConstants.Key e = key("e");
+        KeyMapping inventory = find(mc, "key.inventory");
+        if (inventory != null) {
+            boolean leanOnE = isOn(mc, "key.tactical.leanright", e) || isOn(mc, "key.leaningornot.lean_right", e);
+            boolean listOnI = isOn(mc, "key.pwpwarfare.squad_list", key("i"));
+            if ((inventory.getKey().equals(e) && leanOnE) || (inventory.getKey().equals(key("i")) && listOnI)) {
+                changed |= moveToFree(mc, "key.superbwarfare.unload_passengers", u, rBracket, lBracket);
+                if (isFree(mc, inventory, u)) changed |= move(inventory, inventory.getKey(), u);
+            }
+        }
+
+        KeyMapping squadMenu = find(mc, "key.pwpwarfare.open_squad_menu");
+        if (squadMenu != null && !squadMenu.isUnbound()) {
+            changed |= moveToFree(
+                    mc, "key.superbwarfare.active_thermal_imaging", squadMenu.getKey(), apostrophe, semicolon);
+        }
+        changed |= unbindIfSame(mc, "key.superbwarfare.sensitivity_increase", "key.pwpwarfare.art_confirm");
+        changed |= unbindIfSame(mc, "key.superbwarfare.sensitivity_reduce", "key.pwpwarfare.art_deny");
+        for (String fcp : new String[] {"key.fcp.vehicle_debug", "key.fcp.open_config"}) {
+            KeyMapping k = find(mc, fcp);
+            if (k != null && !k.isUnbound() && onPwpKey(mc, k)) changed |= move(k, k.getKey(), none);
+        }
+        return changed;
+    }
+
+    private static InputConstants.Key key(String name) {
+        return InputConstants.getKey("key.keyboard." + name);
+    }
+
+    private static boolean isOn(Minecraft mc, String id, InputConstants.Key key) {
+        KeyMapping k = find(mc, id);
+        return k != null && k.getKey().equals(key);
+    }
+
+    /** На клавише {@code key} нет других привязок, кроме {@code self}. */
+    private static boolean isFree(Minecraft mc, KeyMapping self, InputConstants.Key key) {
+        for (KeyMapping k : mc.options.keyMappings) {
+            if (k != self && k.getKey().equals(key)) return false;
+        }
+        return true;
+    }
+
+    /** На клавише {@code k} есть привязка PWP. */
+    private static boolean onPwpKey(Minecraft mc, KeyMapping k) {
+        for (KeyMapping o : mc.options.keyMappings) {
+            if (o != k && o.getName().startsWith("key.pwp") && o.getKey().equals(k.getKey())) return true;
+        }
+        return false;
+    }
+
+    /** Снимаются совсем (решение версии 5): ближний бой и смена прицела на клавише голоса. */
+    private static final java.util.Set<String> DROP = java.util.Set.of(
+            "key.tacz.melee.desc", "key.superbwarfare.melee", "key.tacz.zoom.desc", "key.pointblack.scope_switch");
+
+    /** Запасные свободные клавиши для привязок, согнанных с клавиш раций. */
+    private static final String[] SPARE = {
+        "f12", "semicolon", "right.bracket", "left.bracket", "backslash", "minus", "equal", "home", "end", "insert"
+    };
+
+    /**
+     * Всё, кроме {@code keep} и привязок PWP, — с клавиши {@code key}: из {@link #DROP} — без клавиши, прочее — на
+     * свободную из {@link #SPARE}.
+     */
+    private static boolean clearKey(Minecraft mc, InputConstants.Key key, KeyMapping keep) {
+        boolean changed = false;
+        InputConstants.Key[] spare = new InputConstants.Key[SPARE.length];
+        for (int i = 0; i < SPARE.length; i++) spare[i] = key(SPARE[i]);
+        for (KeyMapping k : mc.options.keyMappings.clone()) {
+            if (k == keep || k.getName().startsWith("key.pwp") || !k.getKey().equals(key)) continue;
+            changed |= DROP.contains(k.getName())
+                    ? move(k, key, InputConstants.UNKNOWN)
+                    : moveToFree(mc, k.getName(), key, spare);
+        }
+        return changed;
+    }
+
+    /** {@code id} с клавиши {@code from} — на первую свободную из {@code to}; свободной нет — без клавиши. */
+    private static boolean moveToFree(Minecraft mc, String id, InputConstants.Key from, InputConstants.Key... to) {
+        KeyMapping k = find(mc, id);
+        if (k == null || !k.getKey().equals(from)) return false;
+        for (InputConstants.Key t : to) {
+            if (isFree(mc, k, t)) return move(k, from, t);
+        }
+        return move(k, from, InputConstants.UNKNOWN);
     }
 
     /** Версия 5: один набор наклона и чистые клавиши голоса/раций (снимается только совпадающая привязка). */
