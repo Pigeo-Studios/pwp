@@ -8,6 +8,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import org.jetbrains.annotations.NotNull;
 import ru.lavafrai.uncomplicatedfpv.item.AddonDroneItem;
+import ru.lavafrai.uncomplicatedfpv.item.DroneRelayItem;
 import ru.lavafrai.uncomplicatedfpv.item.RadioItem;
 import ru.lavafrai.uncomplicatedfpv.item.RebItem;
 import ru.lavafrai.uncomplicatedfpv.item.RebMiniItem;
@@ -40,6 +41,10 @@ public final class ModItems {
 
     @NotNull
     public static final RegistryObject<Item> RADIO;
+
+    /** PWP: ретранслятор связи дронов. */
+    @NotNull
+    public static final RegistryObject<Item> DRONE_RELAY;
 
     private ModItems() {}
 
@@ -111,5 +116,6 @@ public final class ModItems {
         SHAHED136 = var5;
         RegistryObject var6 = ITEMS.register("radio", ModItems::RADIO$lambda$0);
         RADIO = var6;
+        DRONE_RELAY = ITEMS.register("drone_relay", () -> new DroneRelayItem(new Properties().stacksTo(4)));
     }
 }

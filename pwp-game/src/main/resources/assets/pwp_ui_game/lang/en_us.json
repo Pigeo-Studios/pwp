@@ -8,6 +8,7 @@
   "pwp_ui_game.radial.no_fob": "No friendly FOB nearby",
   "pwp_ui_game.radial.hab_not_needed": "Not needed: spawn at the FOB radio",
   "pwp_ui_game.radial.desc.hab": "FOB spawn point. One per FOB",
+  "pwp_ui_game.radial.desc.drone_relay": "Stand at the mast — your drone flies farther, no jamming near it",
   "pwp_ui_game.radial.crate_ammo_of": "Ammo: %s / %s",
   "pwp_ui_game.radial.crate_build_of": "Construction: %s / %s",
   "entity.pwpwarfare.supply_crate": "Supply crate",

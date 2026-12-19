@@ -50,3 +50,7 @@
 - Установка дрона: кулдаун у FPV и Mavic свой (`WarfareKeys.DRONE_DEPLOY_CD` / `DRONE_DEPLOY_CD_MAVIC`), отсчёт от старта установки; на лимите свой старый дрон, что лежит на земле без управления, списывается ради нового (мониторы отвязываются) — общий кулдаун и «забытый дрон блокирует установку» не возвращать (`DroneDeploymentEvents`).
 - Потеря связи и конец полёта — застывший кадр: экран `FeedLostScreen` (FPV — снег, Mavic — окно DJI «Связь потеряна»; «Выйти», Esc, пробел, Enter, сам через 20 с), кадр снимает `FeedLossEffect`. HUD: Mavic — `MavicHudOverlay` + `MavicTelemetryHudRenderer` (как DJI Fly), FPV — `DroneHudOverlay`.
 - Сигнал и РЭБ в `pwp-fpv` — `SignalPropagationEngine` + `DroneSignalRules` (ослабление блоками), станции РЭБ — `BaseRebEntity`/`RebEntity`/`RebMiniEntity` через `RebRegistry`; Шахед — `Shahed136Entity` (запуск `LaunchShahedPacket`, цель и оператор врагу не уходят). Ход форка и что сверять — `pwp-fpv/MODLOG.md`.
+- Ретранслятор связи (`DroneRelayEntity`, модель — `tools/generate_drone_relay_model.py`, руками geo/текстуры не править):
+  оператор своей команды в `relay_operator_radius` (15) от мачты получает второй путь связи — с верхушки антенны, дальность
+  ×`relay_range_fraction` (1,5), РЭБ у мачты (`relay_shield_radius`) гасится; берётся лучший путь (`DroneRelayLink`,
+  правило — `RelayRules`, тесты). Отошёл от мачты — связь как обычно. OSD: «RLY» (`AddonDroneEntity.isViaRelay`).

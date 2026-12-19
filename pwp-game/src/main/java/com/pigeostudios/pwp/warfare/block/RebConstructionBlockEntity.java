@@ -27,6 +27,7 @@ public class RebConstructionBlockEntity extends BlockEntity {
     }
 
     private int maxProgress() {
+        if (RebConstructionBlock.isRelay(this.getBlockState())) return WarfareConfig.RELAY_BUILD_TIME_TICKS.get();
         boolean mini = this.getBlockState().hasProperty(RebConstructionBlock.MINI)
                 && (Boolean) this.getBlockState().getValue(RebConstructionBlock.MINI);
         return mini

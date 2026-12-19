@@ -570,11 +570,24 @@ public class PacketBuildRequest {
                                             true);
                                 }
                             }
-                        } else if (msg.structureId == 24 || msg.structureId == 25) {
+                        } else if (msg.structureId == 24
+                                || msg.structureId == 25
+                                || structure == Structure.DRONE_RELAY) {
+                            // РЭБ, мини-РЭБ и ретранслятор связи дронов — один каркас (свойства mini/relay)
+                            boolean relay = structure == Structure.DRONE_RELAY;
                             boolean mini = msg.structureId == 25;
-                            int cost = mini
-                                    ? (Integer) WarfareConfig.REB_MINI_BUILD_COST.get()
-                                    : (Integer) WarfareConfig.REB_BUILD_COST.get();
+                            int cost = relay
+                                    ? WarfareConfig.RELAY_BUILD_COST.get()
+                                    : mini
+                                            ? (Integer) WarfareConfig.REB_MINI_BUILD_COST.get()
+                                            : (Integer) WarfareConfig.REB_BUILD_COST.get();
+                            if (relay
+                                    && ForgeRegistries.ENTITY_TYPES.getValue(
+                                                    new ResourceLocation(RebConstructionBlock.RELAY_ENTITY))
+                                            == null) {
+                                PlayerFeedback.deny(player, "pwpwarfare.msg.build.relay_unavailable");
+                                return;
+                            }
                             if (!canPlaceAt(level, msg.pos)) {
                                 sendBlockedMessage(player);
                                 return;
@@ -587,7 +600,16 @@ public class PacketBuildRequest {
                                 return;
                             }
 
-                            if (!isCreative
+                            if (relay) {
+                                if (!isCreative
+                                        && countTeamRelays(level, team) >= WarfareConfig.RELAY_MAX_PER_TEAM.get()) {
+                                    PlayerFeedback.deny(
+                                            player,
+                                            "pwpwarfare.msg.build.relay_limit",
+                                            WarfareConfig.RELAY_MAX_PER_TEAM.get());
+                                    return;
+                                }
+                            } else if (!isCreative
                                     && countTeamRebs(level, team) >= (Integer) WarfareConfig.REB_MAX_PER_TEAM.get()) {
                                 PlayerFeedback.deny(player, "pwpwarfare.msg.build.reb_limit");
                                 return;
@@ -601,7 +623,8 @@ public class PacketBuildRequest {
                                                                 .defaultBlockState()
                                                                 .setValue(RebConstructionBlock.FACING, facing))
                                                         .setValue(RebConstructionBlock.VALID, true))
-                                                .setValue(RebConstructionBlock.MINI, mini);
+                                                .setValue(RebConstructionBlock.MINI, mini && !relay)
+                                                .setValue(RebConstructionBlock.RELAY, relay);
                                 if (level.setBlock(msg.pos, state, 3)) {
                                     if (!isCreative) {
                                         consumeMaterials(level, msg.pos, team, cost);
@@ -611,7 +634,10 @@ public class PacketBuildRequest {
                                     }
 
                                     player.displayClientMessage(
-                                            Component.translatable("pwpwarfare.msg.build.reb_placed")
+                                            Component.translatable(
+                                                            relay
+                                                                    ? "pwpwarfare.msg.build.relay_placed"
+                                                                    : "pwpwarfare.msg.build.reb_placed")
                                                     .withStyle(ChatFormatting.GREEN),
                                             true);
                                 }
@@ -801,7 +827,8 @@ public class PacketBuildRequest {
             ResourceLocation eid = ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
             if (eid != null
                     && (eid.toString().equals("uncomplicatedfpv:reb")
-                            || eid.toString().equals("uncomplicatedfpv:reb_mini"))) {
+                            || eid.toString().equals("uncomplicatedfpv:reb_mini")
+                            || eid.toString().equals(RebConstructionBlock.RELAY_ENTITY))) {
                 return false;
             }
         }
@@ -822,6 +849,18 @@ public class PacketBuildRequest {
             }
         }
         return count;
+    }
+
+    // Готовые ретрансляторы связи дронов команды на карте (лимит на команду).
+    private static int countTeamRelays(ServerLevel level, String team) {
+        int count = 0;
+        for (net.minecraft.world.entity.Entity e : level.getEntities().getAll()) {
+            ResourceLocation eid = ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
+            if (eid == null || !eid.toString().equals(RebConstructionBlock.RELAY_ENTITY)) continue;
+            String t = WarfareData.of(e).getString(WarfareKeys.VEHICLE_TEAM);
+            if (t != null && t.equalsIgnoreCase(team)) count++;
+        }
+        return count; // каркасы держит лимит «один на ФОБ» (BuildConditions)
     }
 
     private static void sendBlockedMessage(ServerPlayer player) {

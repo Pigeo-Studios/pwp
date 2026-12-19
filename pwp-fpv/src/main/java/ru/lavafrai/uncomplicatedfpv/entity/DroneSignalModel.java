@@ -1,6 +1,7 @@
 package ru.lavafrai.uncomplicatedfpv.entity;
 
 import it.unimi.dsi.fastutil.objects.Reference2DoubleOpenHashMap;
+import java.util.function.DoubleUnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.EmptyBlockGetter;
@@ -41,7 +42,21 @@ public final class DroneSignalModel {
         if (origin == null) return DroneSignalSample.Companion.getFull();
         Double max = DroneSignalRules.INSTANCE.maxDistance(drone);
         if (max == null || max <= 0.0) return DroneSignalSample.Companion.getFull();
-        double maxDistance = DroneSignalRules.INSTANCE.modelDistance(max);
+        return evaluate(level, drone, origin, max, DoubleUnaryOperator.identity());
+    }
+
+    /**
+     * Связь из точки {@code origin} с дальностью {@code linkRange} (там связь в поле рвётся); {@code rebLoss} —
+     * поправка потерь от РЭБ (PWP: ретранслятор гасит РЭБ у мачты, {@link DroneRelayLink}).
+     */
+    @NotNull
+    public DroneSignalSample evaluate(
+            @NotNull Level level,
+            @NotNull AddonDroneEntity drone,
+            @NotNull Vec3 origin,
+            double linkRange,
+            @NotNull DoubleUnaryOperator rebLoss) {
+        double maxDistance = DroneSignalRules.INSTANCE.modelDistance(linkRange);
 
         SignalPropagationConfig config = new SignalPropagationConfig(
                 maxDistance,
@@ -59,7 +74,9 @@ public final class DroneSignalModel {
                 12.0);
         SignalPropagationResult result = SignalPropagationEngine.INSTANCE.evaluate(
                 new LevelSampler(level), point(origin), point(drone.position()), config);
-        RebInterferenceSample reb = RebSignalInterference.INSTANCE.evaluate(drone);
+        RebInterferenceSample rebRaw = RebSignalInterference.INSTANCE.evaluate(drone);
+        RebInterferenceSample reb =
+                new RebInterferenceSample(rebRaw.getFactor(), rebLoss.applyAsDouble(rebRaw.getLossDb()));
         double totalLossDb = result.getTotalLossDb() + reb.getLossDb();
         return new DroneSignalSample(
                 signalQuality(totalLossDb, result.getMaxLossDb()),

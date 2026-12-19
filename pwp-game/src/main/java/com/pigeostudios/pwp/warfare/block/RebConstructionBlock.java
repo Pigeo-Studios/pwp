@@ -28,13 +28,17 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 
-// Блюпринт РЭБ (глушилки сигналов дронов из uncomplicated-fpv).
+// Блюпринт РЭБ (глушилки сигналов дронов из uncomplicated-fpv) и ретранслятора связи дронов.
 // Ставится через рацию за материалы, копается лопаткой, по завершении
-// спавнит сущность uncomplicatedfpv:reb / uncomplicatedfpv:reb_mini.
+// спавнит сущность uncomplicatedfpv:reb / reb_mini / drone_relay (свойство relay — ретранслятор, mini тогда не важно).
 public class RebConstructionBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = DirectionProperty.create("facing", Plane.HORIZONTAL);
     public static final BooleanProperty VALID = BooleanProperty.create("valid");
     public static final BooleanProperty MINI = BooleanProperty.create("mini");
+    /** Каркас ретранслятора связи дронов ({@code Structure.DRONE_RELAY}), а не РЭБ. */
+    public static final BooleanProperty RELAY = BooleanProperty.create("relay");
+
+    public static final String RELAY_ENTITY = "uncomplicatedfpv:drone_relay";
     private static final VoxelShape SHAPE = Block.box(0.0, 0.0, 0.0, 16.0, 16.0, 16.0);
 
     public RebConstructionBlock() {
@@ -42,7 +46,8 @@ public class RebConstructionBlock extends BaseEntityBlock {
         this.registerDefaultState(
                 (BlockState) ((BlockState) ((BlockState) this.stateDefinition.any()).setValue(FACING, Direction.NORTH))
                         .setValue(VALID, true)
-                        .setValue(MINI, false));
+                        .setValue(MINI, false)
+                        .setValue(RELAY, false));
     }
 
     public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
@@ -54,7 +59,7 @@ public class RebConstructionBlock extends BaseEntityBlock {
     }
 
     protected void createBlockStateDefinition(Builder<Block, BlockState> builder) {
-        builder.add(FACING, VALID, MINI);
+        builder.add(FACING, VALID, MINI, RELAY);
     }
 
     public RenderShape getRenderShape(BlockState state) {
@@ -73,10 +78,23 @@ public class RebConstructionBlock extends BaseEntityBlock {
                 type, (BlockEntityType) ModBlocks.REB_CONSTRUCTION_BE.get(), RebConstructionBlockEntity::tick);
     }
 
+    public static boolean isRelay(BlockState state) {
+        return state.hasProperty(RELAY) && state.getValue(RELAY);
+    }
+
+    /** Цена материалов каркаса (РЭБ, мини-РЭБ, ретранслятор) — из конфига. */
+    public static int cost(BlockState state) {
+        if (isRelay(state)) return com.pigeostudios.pwp.warfare.config.WarfareConfig.RELAY_BUILD_COST.get();
+        return state.hasProperty(MINI) && state.getValue(MINI)
+                ? com.pigeostudios.pwp.warfare.config.WarfareConfig.REB_MINI_BUILD_COST.get()
+                : com.pigeostudios.pwp.warfare.config.WarfareConfig.REB_BUILD_COST.get();
+    }
+
     // Завершение стройки: спавн сущности РЭБ uncomplicated-fpv с тегом команды.
     public void finishConstruction(ServerLevel level, BlockPos pos, BlockState state) {
-        boolean mini = (Boolean) state.getValue(MINI);
-        String entityId = mini ? "uncomplicatedfpv:reb_mini" : "uncomplicatedfpv:reb";
+        boolean relay = isRelay(state);
+        boolean mini = !relay && (Boolean) state.getValue(MINI);
+        String entityId = relay ? RELAY_ENTITY : mini ? "uncomplicatedfpv:reb_mini" : "uncomplicatedfpv:reb";
         EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation(entityId));
         if (type == null) {
             level.removeBlock(pos, false);
@@ -85,8 +103,8 @@ public class RebConstructionBlock extends BaseEntityBlock {
 
         // Страховка: если в зоне уже стоит РЭБ (появился после установки блюпринта),
         // сущность не спавним — блюпринт просто сносится.
-        double half = mini ? 1.5 : 2.5;
-        double height = mini ? 2.5 : 5.0;
+        double half = relay ? 1.5 : mini ? 1.5 : 2.5;
+        double height = relay ? 5.0 : mini ? 2.5 : 5.0;
         AABB area = new AABB(
                 pos.getX() + 0.5 - half,
                 pos.getY(),
@@ -98,7 +116,8 @@ public class RebConstructionBlock extends BaseEntityBlock {
             ResourceLocation eid = ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
             if (eid != null
                     && (eid.toString().equals("uncomplicatedfpv:reb")
-                            || eid.toString().equals("uncomplicatedfpv:reb_mini"))) {
+                            || eid.toString().equals("uncomplicatedfpv:reb_mini")
+                            || eid.toString().equals(RELAY_ENTITY))) {
                 level.removeBlock(pos, false);
                 return;
             }
@@ -126,15 +145,12 @@ public class RebConstructionBlock extends BaseEntityBlock {
             default -> {}
         }
         reb.setYRot(yaw);
+        String kind = relay ? "DRONE_RELAY" : mini ? "REB_MINI" : "REB";
         WarfareData.of(reb).putString(WarfareKeys.VEHICLE_TEAM, team);
-        WarfareData.of(reb).putString(WarfareKeys.VEHICLE_TYPE, mini ? "REB_MINI" : "REB");
-        com.pigeostudios.pwp.warfare.server.Emplacements.tag(
-                reb,
-                team,
-                mini ? "REB_MINI" : "REB",
-                mini
-                        ? com.pigeostudios.pwp.warfare.config.WarfareConfig.REB_MINI_BUILD_COST.get()
-                        : com.pigeostudios.pwp.warfare.config.WarfareConfig.REB_BUILD_COST.get());
+        WarfareData.of(reb).putString(WarfareKeys.VEHICLE_TYPE, kind);
+        com.pigeostudios.pwp.warfare.server.Emplacements.tag(reb, team, kind, cost(state));
+        // ретранслятор сам решает, чьим дронам помогает: команда та же, что у каркаса (имя команды табло)
+        if (relay) com.pigeostudios.pwp.warfare.server.DroneRelayBridge.claim(reb, team);
         com.pigeostudios.pwp.warfare.stats.BuildCredit.completedAs(level, pos, reb); // очки стройки (этап 4)
         level.addFreshEntity(reb);
         level.removeBlock(pos, false);

@@ -83,8 +83,35 @@ public final class BuildConditions {
                     + ownEntities(
                             level, center, radius, team, com.pigeostudios.pwp.warfare.entity.ModEntities.AGS_30.get());
             case FCP_AGS, FCP_ATGM, FCP_MG -> fcpCount(level, center, radius, team, s);
+            case DRONE_RELAY -> relayCount(level, center, radius, team);
             default -> 0;
         };
+    }
+
+    /** Ретрансляторы связи дронов у ФОБа: каркасы (блок стройки РЭБ со свойством relay) и готовые сущности. */
+    private static int relayCount(ServerLevel level, BlockPos center, int radius, String team) {
+        int count = 0;
+        double r2 = (double) radius * radius;
+        ChunkPos min = new ChunkPos(center.offset(-radius, 0, -radius));
+        ChunkPos max = new ChunkPos(center.offset(radius, 0, radius));
+        for (int cx = min.x; cx <= max.x; cx++) {
+            for (int cz = min.z; cz <= max.z; cz++) {
+                if (!level.hasChunk(cx, cz)) continue;
+                for (var be : level.getChunk(cx, cz).getBlockEntities().values()) {
+                    if (be instanceof com.pigeostudios.pwp.warfare.block.RebConstructionBlockEntity frame
+                            && com.pigeostudios.pwp.warfare.block.RebConstructionBlock.isRelay(be.getBlockState())
+                            && be.getBlockPos().distSqr(center) <= r2
+                            && sameTeamOrNone(frame.getTeam(), team)) count++;
+                }
+            }
+        }
+        EntityType<?> et = ForgeRegistries.ENTITY_TYPES.getValue(
+                new ResourceLocation(com.pigeostudios.pwp.warfare.block.RebConstructionBlock.RELAY_ENTITY));
+        if (et != null
+                && ForgeRegistries.ENTITY_TYPES.containsKey(
+                        new ResourceLocation(com.pigeostudios.pwp.warfare.block.RebConstructionBlock.RELAY_ENTITY)))
+            count += ownEntities(level, center, radius, team, et);
+        return count;
     }
 
     /** Установки FCP одного вида у ФОБа: каркасы с флагом {@code fcp} (по блок-сущностям) и готовые сущности FCP. */

@@ -58,6 +58,7 @@ public class BuildRadialScreen extends WarfareRadialScreen {
             case AGS -> WarfareIcon.AGS;
             case REB -> WarfareIcon.REB;
             case REB_MINI -> WarfareIcon.REB_MINI;
+            case DRONE_RELAY -> WarfareIcon.RADIO; // мачта связи; свой силуэт — генерацией по листу-образцу
             case FCP_AGS -> WarfareIcon.AGS;
             case FCP_ATGM -> WarfareIcon.ATGM;
             case FCP_MG -> WarfareIcon.M2;
@@ -70,6 +71,7 @@ public class BuildRadialScreen extends WarfareRadialScreen {
     static int cost(Structure s) {
         if (s.cost != Structure.CONFIG_COST) return s.cost;
         if (FcpEmplacements.of(s) != null) return FcpEmplacements.cost(s);
+        if (s == Structure.DRONE_RELAY) return WarfareConfig.RELAY_BUILD_COST.get();
         return s == Structure.REB_MINI ? WarfareConfig.REB_MINI_BUILD_COST.get() : WarfareConfig.REB_BUILD_COST.get();
     }
 
@@ -130,9 +132,11 @@ public class BuildRadialScreen extends WarfareRadialScreen {
                             ? Component.translatable("pwp_ui_game.radial.no_fob")
                             : s == Structure.HAB
                                     ? Component.translatable("pwp_ui_game.radial.desc.hab")
-                                    : s.perFob > 0
-                                            ? Component.translatable("pwp_ui_game.radial.limit_fob", s.perFob)
-                                            : null;
+                                    : s == Structure.DRONE_RELAY
+                                            ? Component.translatable("pwp_ui_game.radial.desc.drone_relay")
+                                            : s.perFob > 0
+                                                    ? Component.translatable("pwp_ui_game.radial.limit_fob", s.perFob)
+                                                    : null;
             out.add(Entry.of(Component.translatable("gui.pwpwarfare.radial.item." + s.id()), icon(s), () -> {
                         ClientPlacementHandler.startPlacing(s.wireId);
                         onClose();

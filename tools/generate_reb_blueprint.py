@@ -24,12 +24,15 @@
 - у всех кубов эмитятся все 6 граней с [0,0,16,16] (текстура однотонная).
 
 Модели: reb_construction(.json/_invalid.json) — куб-форма большого РЭБ,
-reb_mini_construction(.json/_invalid.json) — куб-форма мини-РЭБ.
+reb_mini_construction(.json/_invalid.json) — куб-форма мини-РЭБ,
+drone_relay_construction(.json/_invalid.json) — ретранслятор дронов (geo из
+tools/generate_drone_relay_model.py; растяжки и кабель не берутся — слишком широкий след;
+поворот кости по Y учитывается — ноги треноги стоят на костях с поворотом).
 Текстуры: однотонные 64x64 RGBA (зелёный (87,182,7) / красный (237,0,0),
 alpha 140 — как у wall_ghost/wall_invalid), генерируются чистым Python
 (zlib + struct), pythonnet НЕ нужен.
 
-Запуск: py -3 tools/generate_reb_blueprint.py [reb_construction|reb_mini_construction]
+Запуск: py -3 tools/generate_reb_blueprint.py [reb_construction|reb_mini_construction|drone_relay_construction]
 """
 import json
 import math
@@ -59,7 +62,7 @@ MAX_HEIGHT = 32.0  # предел Java-блокмодели по высоте (2
 
 def extract_from_jar():
     """Возвращает папку с geo.json РЭБ: форк pwp-fpv, иначе распаковка из жарника UFPV."""
-    wanted = {"reb_max.geo.json", "reb_mini.geo.json"}
+    wanted = {"reb_max.geo.json", "reb_mini.geo.json", "drone_relay.geo.json"}
     if all(os.path.exists(os.path.join(GEO_DIR, n)) for n in wanted):
         return GEO_DIR
     if not os.path.exists(UFPV_JAR):
@@ -92,27 +95,49 @@ def rot_vec(v, deg):
     return x, y, z
 
 
-def bake_box(origin, size, pivot, rotation):
-    """AABB куба (min, max) после поворота вокруг pivot; всё уже в осях Java (x зеркален, углы GeckoLib)."""
+def bake_box(origin, size, pivot, rotation, bone=None):
+    """AABB куба (min, max) после поворота вокруг pivot (и затем кости — bone = (pivot, rotation));
+    всё уже в осях Java (x зеркален, углы GeckoLib)."""
     mins = [float("inf")] * 3
     maxs = [-float("inf")] * 3
     for corner in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 0), (1, 0, 1), (0, 1, 1), (1, 1, 1)):
         pt = [origin[i] + size[i] * corner[i] for i in range(3)]
         r = rot_vec([pt[i] - pivot[i] for i in range(3)], rotation)
+        w = [pivot[i] + r[i] for i in range(3)]
+        if bone is not None:
+            bp, br = bone
+            r = rot_vec([w[i] - bp[i] for i in range(3)], br)
+            w = [bp[i] + r[i] for i in range(3)]
         for i in range(3):
-            w = pivot[i] + r[i]
-            mins[i] = min(mins[i], w)
-            maxs[i] = max(maxs[i], w)
+            mins[i] = min(mins[i], w[i])
+            maxs[i] = max(maxs[i], w[i])
     return tuple(mins), tuple(maxs)
 
 
-def load_cubes(geo_path):
-    """Читает кубы из geo.json (origin/size/rotation/pivot) в осях Java, как их строит GeckoLib."""
+def load_cubes(geo_path, skip_bones=()):
+    """Читает кубы из geo.json (origin/size/rotation/pivot) в осях Java, как их строит GeckoLib.
+    skip_bones — кости (и их потомки), которых на макете нет."""
     with open(geo_path, "r", encoding="utf-8") as f:
         data = json.load(f)
     geom = data["minecraft:geometry"][0]
+    parents = {b["name"]: b.get("parent") for b in geom.get("bones", [])}
+
+    def skipped(name):
+        while name:
+            if name in skip_bones:
+                return True
+            name = parents.get(name)
+        return False
+
     cubes = []
     for bone in geom.get("bones", []):
+        if skipped(bone["name"]):
+            continue
+        bone_rot = [float(a) for a in bone.get("rotation", [0, 0, 0])]
+        bone_tf = None
+        if any(abs(a) > 0.001 for a in bone_rot):
+            bp = [float(p) for p in bone.get("pivot", [0, 0, 0])]
+            bone_tf = ([-bp[0], bp[1], bp[2]], [-bone_rot[0], -bone_rot[1], bone_rot[2]])
         for cube in bone.get("cubes", []):
             origin = [float(x) for x in cube["origin"]]
             size = [float(x) for x in cube["size"]]
@@ -128,7 +153,7 @@ def load_cubes(geo_path):
             origin[0] = -(origin[0] + size[0])
             pivot[0] = -pivot[0]
             rotation = [-rotation[0], -rotation[1], rotation[2]]
-            cubes.append({"origin": origin, "size": size, "rotation": rotation, "pivot": pivot})
+            cubes.append({"origin": origin, "size": size, "rotation": rotation, "pivot": pivot, "bone": bone_tf})
     return cubes
 
 
@@ -156,7 +181,8 @@ def prepare_cubes(raw_cubes):
         size = cube["size"]
         rotation = cube["rotation"]
         pivot = cube["pivot"]
-        rotated = any(abs(a) > 0.001 for a in rotation)
+        bone = cube.get("bone")
+        rotated = any(abs(a) > 0.001 for a in rotation) or bone is not None
         thin_axis = [i for i, s in enumerate(size) if abs(s) < 0.001]
         if thin_axis and rotated:
             dropped += 1
@@ -167,7 +193,7 @@ def prepare_cubes(raw_cubes):
                 size[i] = MIN_THICKNESS
         if rotated:
             for o, sz in split_long_axis(origin, size, 0.7):
-                lo, hi = bake_box(o, sz, pivot, rotation)
+                lo, hi = bake_box(o, sz, pivot, rotation, bone)
                 prepared.append((lo, tuple(hi[i] - lo[i] for i in range(3))))
         else:
             prepared.append((tuple(origin), tuple(size)))
@@ -251,11 +277,12 @@ def main():
     only = set(sys.argv[1:])  # например: reb_construction — без аргументов обе модели
 
     variants = [
-        # (имя geo, имя модели/текстуры, цвет ghost/invalid)
-        ("reb_max", "reb_construction", GREEN, RED),
-        ("reb_mini", "reb_mini_construction", GREEN, RED),
+        # (имя geo, имя модели/текстуры, цвет ghost/invalid, кости, которых на макете нет)
+        ("reb_max", "reb_construction", GREEN, RED, ()),
+        ("reb_mini", "reb_mini_construction", GREEN, RED, ()),
+        ("drone_relay", "drone_relay_construction", GREEN, RED, ("guys", "cable", "lamp_top")),
     ]
-    for geo_name, out_name, ghost_color, invalid_color in variants:
+    for geo_name, out_name, ghost_color, invalid_color, skip in variants:
         if only and out_name not in only:
             continue
         geo_path = os.path.join(geo_dir, f"{geo_name}.geo.json")
@@ -263,7 +290,7 @@ def main():
             print(f"SKIP {geo_name}: {geo_path} not found")
             continue
 
-        cubes, dropped = prepare_cubes(load_cubes(geo_path))
+        cubes, dropped = prepare_cubes(load_cubes(geo_path, skip))
         cubes = fit_into_block(cubes)
         if dropped:
             print(f"{geo_name}: пропущено повёрнутых тонких кубов: {dropped}")

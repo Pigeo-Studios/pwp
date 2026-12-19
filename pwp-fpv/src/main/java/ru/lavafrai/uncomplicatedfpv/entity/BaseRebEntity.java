@@ -81,13 +81,21 @@ public abstract class BaseRebEntity<T extends BaseRebEntity<T>> extends Entity i
     @Override
     public void onAddedToWorld() {
         super.onAddedToWorld();
-        RebRegistry.add(this);
+        if (jamsSignal()) RebRegistry.add(this);
     }
 
     @Override
     public void onRemovedFromWorld() {
         super.onRemovedFromWorld();
-        RebRegistry.remove(this);
+        if (jamsSignal()) RebRegistry.remove(this);
+    }
+
+    /**
+     * Глушит ли сигнал дронов (встаёт в {@link RebRegistry}). PWP: ретранслятор ({@link DroneRelayEntity}) — та же
+     * установка (здоровье, вкл/выкл, разбор), но не глушилка.
+     */
+    protected boolean jamsSignal() {
+        return true;
     }
 
     @Override

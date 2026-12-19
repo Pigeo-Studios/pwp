@@ -8,6 +8,7 @@
   "pwp_ui_game.radial.no_fob": "Рядом нет своего ФОБа",
   "pwp_ui_game.radial.hab_not_needed": "Не нужен: спавн у рации ФОБа",
   "pwp_ui_game.radial.desc.hab": "Точка спавна ФОБа. Один на ФОБ",
+  "pwp_ui_game.radial.desc.drone_relay": "Стой у мачты — твой дрон летит дальше, РЭБ у мачты не глушит",
   "pwp_ui_game.radial.crate_ammo_of": "Боеприпасы: %s / %s",
   "pwp_ui_game.radial.crate_build_of": "Стройматериалы: %s / %s",
   "entity.pwpwarfare.supply_crate": "Ящик снабжения",

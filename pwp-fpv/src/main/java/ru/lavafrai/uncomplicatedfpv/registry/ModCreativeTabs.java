@@ -47,6 +47,7 @@ public final class ModCreativeTabs {
         output.accept((ItemLike) var10001);
         var10001 = ModItems.REB_MINI.get();
         output.accept((ItemLike) var10001);
+        output.accept(ModItems.DRONE_RELAY.get());
     }
 
     private static final CreativeModeTab UNCOMPLICATED_FPV_DRONES$lambda$0() {

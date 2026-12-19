@@ -55,6 +55,7 @@ import ru.lavafrai.uncomplicatedfpv.compat.SbwVehicleCompat;
 import ru.lavafrai.uncomplicatedfpv.config.ServerConfig;
 import ru.lavafrai.uncomplicatedfpv.entity.flight.BatteryModel;
 import ru.lavafrai.uncomplicatedfpv.entity.flight.VerticalFlight;
+import ru.lavafrai.uncomplicatedfpv.entity.relay.RelayRules;
 import ru.lavafrai.uncomplicatedfpv.registry.ModEntityTypes;
 import ru.lavafrai.uncomplicatedfpv.registry.ModItems;
 import ru.lavafrai.uncomplicatedfpv.registry.ModSounds;
@@ -86,6 +87,9 @@ public abstract class AddonDroneEntity extends DroneEntity {
             SynchedEntityData.defineId(AddonDroneEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> SIGNAL_LOST =
             SynchedEntityData.defineId(AddonDroneEntity.class, EntityDataSerializers.BOOLEAN);
+    /** PWP: связь сейчас идёт через ретранслятор своей команды (OSD пишет «RLY»). */
+    private static final EntityDataAccessor<Boolean> VIA_RELAY =
+            SynchedEntityData.defineId(AddonDroneEntity.class, EntityDataSerializers.BOOLEAN);
 
     @NotNull
     public static final Companion Companion = new Companion();
@@ -115,6 +119,7 @@ public abstract class AddonDroneEntity extends DroneEntity {
         super(type, level);
         this.entityData.define(SIGNAL_QUALITY, 1.0F);
         this.entityData.define(SIGNAL_LOST, false);
+        this.entityData.define(VIA_RELAY, false);
     }
 
     // ---- базовые свойства ----
@@ -362,6 +367,7 @@ public abstract class AddonDroneEntity extends DroneEntity {
             String linkedId = linked ? tag.getString("LinkedDrone") : "";
             if (linked && selfId.equals(linkedId)) {
                 setControllerLink(player);
+                takeMonitorInHand(player, stack);
                 return MonitorLink.LINKED;
             }
             int rank;
@@ -390,7 +396,54 @@ public abstract class AddonDroneEntity extends DroneEntity {
         best.getOrCreateTag().putBoolean("Using", false);
         com.atsuishio.superbwarfare.item.misc.MonitorItem.link(best, selfId);
         setControllerLink(player);
+        takeMonitorInHand(player, best);
         return MonitorLink.LINKED;
+    }
+
+    /**
+     * PWP: привязанный монитор — сразу в руку. Уже в хотбаре — выбрать его слот; иначе переложить в пустой слот хотбара
+     * (сначала текущий) и выбрать; пустого нет — поменять местами с предметом в текущем слоте.
+     */
+    private static void takeMonitorInHand(ServerPlayer player, ItemStack monitor) {
+        net.minecraft.world.entity.player.Inventory inv = player.getInventory();
+        int hotbar = net.minecraft.world.entity.player.Inventory.getSelectionSize();
+        int from = -1;
+        boolean offhand = false;
+        for (int i = 0; i < inv.items.size(); i++) {
+            if (inv.items.get(i) == monitor) {
+                from = i;
+                break;
+            }
+        }
+        if (from < 0) {
+            for (int i = 0; i < inv.offhand.size(); i++) {
+                if (inv.offhand.get(i) == monitor) {
+                    from = i;
+                    offhand = true;
+                    break;
+                }
+            }
+        }
+        if (from < 0) return;
+        int target;
+        if (!offhand && from < hotbar) {
+            target = from;
+        } else {
+            target = inv.items.get(inv.selected).isEmpty() ? inv.selected : -1;
+            for (int i = 0; target < 0 && i < hotbar; i++) {
+                if (inv.items.get(i).isEmpty()) target = i;
+            }
+            if (target < 0) target = inv.selected;
+            ItemStack displaced = inv.items.get(target);
+            inv.items.set(target, monitor);
+            if (offhand) inv.offhand.set(from, displaced);
+            else inv.items.set(from, displaced);
+        }
+        if (inv.selected != target) {
+            inv.selected = target;
+            player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(target));
+        }
+        player.inventoryMenu.broadcastChanges();
     }
 
     private void setControllerLink(ServerPlayer player) {
@@ -441,6 +494,11 @@ public abstract class AddonDroneEntity extends DroneEntity {
         return entityData.get(SIGNAL_LOST);
     }
 
+    /** Связь идёт через ретранслятор своей команды ({@link DroneRelayLink}). */
+    public boolean isViaRelay() {
+        return entityData.get(VIA_RELAY);
+    }
+
     private void updateOperatorPosition() {
         Vec3 pos = controlSession != null ? controlSession.originPos() : operatorPosition;
         operatorPosition = pos;
@@ -456,6 +514,7 @@ public abstract class AddonDroneEntity extends DroneEntity {
         Vec3 origin = getOperatorPosition();
         if (origin == null) {
             setIfChanged(SIGNAL_QUALITY, 1.0F);
+            setIfChanged(VIA_RELAY, false);
             signalRecalcTicks = 0;
             return;
         }
@@ -465,6 +524,17 @@ public abstract class AddonDroneEntity extends DroneEntity {
         }
         signalRecalcTicks = Math.max(ServerConfig.intOr(ServerConfig.SIGNAL_RECALC_INTERVAL_TICKS, 4), 1) - 1;
         DroneSignalSample sample = DroneSignalModel.INSTANCE.evaluate(level(), this, origin);
+        // PWP: ретранслятор своей команды — второй путь связи, берётся лучший
+        boolean viaRelay = false;
+        if (level() instanceof ServerLevel server) {
+            ServerPlayer operator = controllerPlayer(server);
+            DroneSignalSample relayed = operator == null ? null : DroneRelayLink.best(server, this, operator);
+            if (relayed != null && RelayRules.relayWins(sample.getQuality(), relayed.getQuality())) {
+                sample = relayed;
+                viaRelay = true;
+            }
+        }
+        setIfChanged(VIA_RELAY, viaRelay);
         double smoothing = Mth.clamp(ServerConfig.doubleOr(ServerConfig.SIGNAL_QUALITY_SMOOTHING, 0.6), 0.0, 1.0);
         double quality = DroneSignalRules.INSTANCE.smoothSignalQuality(
                 getSignalQuality(), sample.getQuality(), smoothing, force);

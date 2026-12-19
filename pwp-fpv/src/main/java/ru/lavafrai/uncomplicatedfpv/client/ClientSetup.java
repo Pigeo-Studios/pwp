@@ -15,6 +15,7 @@ import ru.lavafrai.uncomplicatedfpv.client.overlay.DroneHudOverlay;
 import ru.lavafrai.uncomplicatedfpv.client.overlay.FeedLossEffect;
 import ru.lavafrai.uncomplicatedfpv.client.overlay.MavicHudOverlay;
 import ru.lavafrai.uncomplicatedfpv.client.renderer.AddonDroneRenderer;
+import ru.lavafrai.uncomplicatedfpv.client.renderer.DroneRelayRenderer;
 import ru.lavafrai.uncomplicatedfpv.client.renderer.RebMiniRenderer;
 import ru.lavafrai.uncomplicatedfpv.client.renderer.RebRenderer;
 import ru.lavafrai.uncomplicatedfpv.client.renderer.Shahed136Renderer;
@@ -39,6 +40,7 @@ public final class ClientSetup {
         event.registerEntityRenderer(ModEntityTypes.REB.get(), RebRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.REB_MINI.get(), RebMiniRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.SHAHED136.get(), Shahed136Renderer::new);
+        event.registerEntityRenderer(ModEntityTypes.DRONE_RELAY.get(), DroneRelayRenderer::new);
     }
 
     @SubscribeEvent

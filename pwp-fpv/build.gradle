@@ -7,7 +7,7 @@ plugins {
 // Отдельный мод без зависимости от pwp-core (как sbwchunkload); правила PWP подключаются через DroneLinkPolicy.
 
 group = 'ru.lavafrai.uncomplicatedfpv'
-version = '1.1.3-pwp'
+version = '1.1.4-pwp'
 base.archivesName = 'uncomplicated-fpv'
 
 java {

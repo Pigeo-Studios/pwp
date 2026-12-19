@@ -86,6 +86,22 @@ public final class ServerConfig {
     @Nullable
     public static DoubleValue MAVIC_SIGNAL_LOSS_FRACTION;
 
+    // PWP: ретранслятор связи дронов (DroneRelayEntity, RelayRules)
+    @Nullable
+    public static DoubleValue RELAY_RANGE_FRACTION;
+
+    @Nullable
+    public static DoubleValue RELAY_OPERATOR_RADIUS;
+
+    @Nullable
+    public static DoubleValue RELAY_ANTENNA_HEIGHT;
+
+    @Nullable
+    public static DoubleValue RELAY_SHIELD_RADIUS;
+
+    @Nullable
+    public static DoubleValue RELAY_REB_SUPPRESSION;
+
     @Nullable
     public static DoubleValue REB_RADIUS;
 
@@ -231,6 +247,20 @@ public final class ServerConfig {
         builder.comment(
                 "PWP: share of link range (0..1) where the Mavic picture starts breaking up (was signal_loss_distance = 150 of 200)");
         MAVIC_SIGNAL_LOSS_FRACTION = builder.defineInRange("signal_loss_fraction", 0.75, 0.0, 1.0);
+        builder.pop();
+        builder.push("drone_relay");
+        builder.comment(
+                "Relay link range as a fraction of the drone's own link range (FPV 600 * 1.5 = 900 blocks from the mast)");
+        RELAY_RANGE_FRACTION = builder.defineInRange("relay_range_fraction", 1.5, 0.05, 4.0);
+        builder.comment(
+                "The relay serves only an operator standing this close to the mast base, in blocks (\"wired\" to it)");
+        RELAY_OPERATOR_RADIUS = builder.defineInRange("relay_operator_radius", 15.0, 1.0, 100.0);
+        builder.comment("Height of the relay antenna above its base in blocks (signal source point)");
+        RELAY_ANTENNA_HEIGHT = builder.defineInRange("relay_antenna_height", 4.5, 0.5, 16.0);
+        builder.comment("Radius in blocks around the relay where enemy REB loss on the relay path is suppressed");
+        RELAY_SHIELD_RADIUS = builder.defineInRange("relay_shield_radius", 80.0, 0.0, 500.0);
+        builder.comment("Share of REB loss removed inside relay_shield_radius (1 = no jamming, 0 = relay ignores REB)");
+        RELAY_REB_SUPPRESSION = builder.defineInRange("relay_reb_suppression", 1.0, 0.0, 1.0);
         builder.pop();
         builder.push("reb");
         builder.comment("Legacy large REB radius value kept for old configs; signal uses reb_cube_size");

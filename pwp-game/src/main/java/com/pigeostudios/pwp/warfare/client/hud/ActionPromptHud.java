@@ -167,6 +167,8 @@ public final class ActionPromptHud {
 
     /** Имя постройки игроку (ключ lang блока; у РЭБ один блок на оба размера — мини по свойству). */
     static Component structureName(BlockState state) {
+        if (com.pigeostudios.pwp.warfare.block.RebConstructionBlock.isRelay(state))
+            return Component.translatable("block.pwpwarfare.drone_relay_construction");
         if (state.hasProperty(com.pigeostudios.pwp.warfare.block.RebConstructionBlock.MINI)
                 && state.getValue(com.pigeostudios.pwp.warfare.block.RebConstructionBlock.MINI))
             return Component.translatable("block.pwpwarfare.reb_mini_construction");

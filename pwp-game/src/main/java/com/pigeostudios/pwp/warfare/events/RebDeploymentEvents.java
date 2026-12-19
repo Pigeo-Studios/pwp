@@ -30,10 +30,18 @@ import net.minecraftforge.registries.ForgeRegistries;
         modid = "pwpwarfare",
         bus = net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus.FORGE)
 public class RebDeploymentEvents {
-    private static final Set<String> REB_ITEMS = Set.of("uncomplicatedfpv:reb", "uncomplicatedfpv:reb_mini");
-    private static final Set<String> REB_ENTITIES = Set.of("uncomplicatedfpv:reb", "uncomplicatedfpv:reb_mini");
+    // ретранслятор связи дронов — та же установка: только стройкой, разбор и вкл/выкл — своей командой
+    private static final Set<String> REB_ITEMS =
+            Set.of("uncomplicatedfpv:reb", "uncomplicatedfpv:reb_mini", "uncomplicatedfpv:drone_relay");
+    private static final Set<String> REB_ENTITIES =
+            Set.of("uncomplicatedfpv:reb", "uncomplicatedfpv:reb_mini", "uncomplicatedfpv:drone_relay");
 
     private RebDeploymentEvents() {}
+
+    /** Ключ сообщения: у ретранслятора свои слова («ретранслятор», не «РЭБ»). */
+    private static String msg(ResourceLocation id, String what) {
+        return (id.getPath().equals("drone_relay") ? "pwpwarfare.msg.relay." : "pwpwarfare.msg.reb.") + what;
+    }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
@@ -48,7 +56,7 @@ public class RebDeploymentEvents {
         event.setCancellationResult(InteractionResult.SUCCESS);
         if (!event.getLevel().isClientSide && player instanceof ServerPlayer sp) {
             sp.displayClientMessage(
-                    net.minecraft.network.chat.Component.translatable("pwpwarfare.msg.reb.build_only")
+                    net.minecraft.network.chat.Component.translatable(msg(itemId, "build_only"))
                             .withStyle(net.minecraft.ChatFormatting.RED),
                     true);
         }
@@ -100,13 +108,13 @@ public class RebDeploymentEvents {
                     target.remove(Entity.RemovalReason.DISCARDED);
                     if (player instanceof ServerPlayer sp) {
                         sp.displayClientMessage(
-                                net.minecraft.network.chat.Component.translatable("pwpwarfare.msg.reb.dismantled")
+                                net.minecraft.network.chat.Component.translatable(msg(eid, "dismantled"))
                                         .withStyle(net.minecraft.ChatFormatting.GREEN),
                                 true);
                     }
                 } else if (player instanceof ServerPlayer sp) {
                     sp.displayClientMessage(
-                            net.minecraft.network.chat.Component.translatable("pwpwarfare.msg.reb.enemy")
+                            net.minecraft.network.chat.Component.translatable(msg(eid, "enemy"))
                                     .withStyle(net.minecraft.ChatFormatting.RED),
                             true);
                 }
@@ -120,7 +128,7 @@ public class RebDeploymentEvents {
             event.setCancellationResult(InteractionResult.SUCCESS);
             if (!event.getLevel().isClientSide && player instanceof ServerPlayer sp) {
                 sp.displayClientMessage(
-                        net.minecraft.network.chat.Component.translatable("pwpwarfare.msg.reb.enemy")
+                        net.minecraft.network.chat.Component.translatable(msg(eid, "enemy"))
                                 .withStyle(net.minecraft.ChatFormatting.RED),
                         true);
             }

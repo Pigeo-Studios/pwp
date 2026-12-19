@@ -10,6 +10,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import org.jetbrains.annotations.NotNull;
 import ru.lavafrai.uncomplicatedfpv.UncomplicatedFpv;
+import ru.lavafrai.uncomplicatedfpv.entity.DroneRelayEntity;
 import ru.lavafrai.uncomplicatedfpv.entity.FpvDroneEntity;
 import ru.lavafrai.uncomplicatedfpv.entity.MavicDroneNoDropEntity;
 import ru.lavafrai.uncomplicatedfpv.entity.MavicDroneWithDropEntity;
@@ -45,6 +46,10 @@ public final class ModEntityTypes {
 
     @NotNull
     public static final RegistryObject<EntityType<Shahed136Entity>> SHAHED136;
+
+    /** PWP: ретранслятор связи дронов. */
+    @NotNull
+    public static final RegistryObject<EntityType<DroneRelayEntity>> DRONE_RELAY;
 
     private ModEntityTypes() {}
 
@@ -106,6 +111,15 @@ public final class ModEntityTypes {
                 .build(UncomplicatedFpv.Companion.id("shahed136").toString());
     }
 
+    private static EntityType<DroneRelayEntity> droneRelay() {
+        return Builder.<DroneRelayEntity>of(DroneRelayEntity::new, MobCategory.MISC)
+                .sized(1.0F, 4.5F)
+                .setTrackingRange(128)
+                .setShouldReceiveVelocityUpdates(true)
+                .setUpdateInterval(1)
+                .build(UncomplicatedFpv.Companion.id("drone_relay").toString());
+    }
+
     static {
         DeferredRegister var10000 = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, "uncomplicatedfpv");
         ENTITY_TYPES = var10000;
@@ -123,5 +137,6 @@ public final class ModEntityTypes {
         REB_MINI = var4;
         RegistryObject var5 = ENTITY_TYPES.register("shahed136", ModEntityTypes::SHAHED136$lambda$0);
         SHAHED136 = var5;
+        DRONE_RELAY = ENTITY_TYPES.register("drone_relay", ModEntityTypes::droneRelay);
     }
 }

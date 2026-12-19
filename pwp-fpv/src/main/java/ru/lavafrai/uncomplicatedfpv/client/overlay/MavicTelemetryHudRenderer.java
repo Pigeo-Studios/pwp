@@ -105,12 +105,16 @@ public final class MavicTelemetryHudRenderer {
         int signal = this.signalPercent(context);
         int signalX = dotsX - 44;
         this.drawSignalIcon(graphics, signalX, statusCenterY - 8, signal);
-        graphics.drawString(
-                font, this.text("hud.uncomplicatedfpv.mavic.radio_control"), signalX - 17, textY, -6641490, false);
+        // PWP: связь через ретранслятор своей команды — «RLY» вместо «RC»
+        String link = context.getDrone().isViaRelay()
+                ? this.text("hud.uncomplicatedfpv.mavic.relay")
+                : this.text("hud.uncomplicatedfpv.mavic.radio_control");
+        int linkX = Math.min(signalX - 17, signalX - 4 - font.width(link));
+        graphics.drawString(font, link, linkX, textY, -6641490, false);
         // PWP: как в DJI Fly — реальный заряд и оставшееся время полёта (было: заряд всегда 67 % и настенные часы)
         BATTERY.update(context.getDrone());
         String time = BATTERY.remainingText();
-        int timeX = signalX - 20 - font.width(time);
+        int timeX = Math.min(signalX - 20, linkX - 4) - font.width(time);
         graphics.drawString(font, time, timeX, textY, BATTERY.percent <= 20 ? RED : TEXT_COLOR, false);
         int batteryX = timeX - 20;
         this.drawBatteryCircle(graphics, font, batteryX, statusCenterY, BATTERY.percent);

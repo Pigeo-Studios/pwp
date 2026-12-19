@@ -1,0 +1,97 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"on": {
+			"loop": true,
+			"animation_length": 2.0,
+			"bones": {
+				"lamp_top": {
+					"scale": {
+						"0.0": [
+							1.4,
+							1.4,
+							1.4
+						],
+						"0.15": [
+							1.4,
+							1.4,
+							1.4
+						],
+						"0.2": [
+							0.6,
+							0.6,
+							0.6
+						],
+						"2.0": [
+							0.6,
+							0.6,
+							0.6
+						]
+					}
+				},
+				"lamp_on": {
+					"scale": [
+						1,
+						1,
+						1
+					]
+				},
+				"lamp_off": {
+					"scale": [
+						0,
+						0,
+						0
+					]
+				}
+			}
+		},
+		"off": {
+			"loop": "hold_on_last_frame",
+			"animation_length": 1.5,
+			"bones": {
+				"mast_upper": {
+					"position": {
+						"0.0": [
+							0,
+							0,
+							0
+						],
+						"1.5": [
+							0,
+							-26.0,
+							0
+						]
+					}
+				},
+				"lamp_top": {
+					"scale": {
+						"0.0": [
+							1,
+							1,
+							1
+						],
+						"0.1": [
+							0,
+							0,
+							0
+						]
+					}
+				},
+				"lamp_on": {
+					"scale": [
+						0,
+						0,
+						0
+					]
+				},
+				"lamp_off": {
+					"scale": [
+						1,
+						1,
+						1
+					]
+				}
+			}
+		}
+	}
+}

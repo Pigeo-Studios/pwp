@@ -179,6 +179,16 @@ public class WarfareConfig {
     public static final IntValue REB_MAX_PER_TEAM =
             BUILDER.comment("Max REB/mini-REB entities per team (anti-spam)").defineInRange("rebMaxPerTeam", 3, 1, 20);
 
+    // ===== Ретранслятор связи дронов (uncomplicated-fpv drone_relay через стройку; один на ФОБ) =====
+    public static final IntValue RELAY_BUILD_TIME_TICKS = BUILDER.comment(
+                    "Drone relay construction progress (ticks of digging, ~20s at 1/s)")
+            .defineInRange("relayBuildTimeTicks", 400, 50, 3600);
+    public static final IntValue RELAY_BUILD_COST =
+            BUILDER.comment("Materials cost to build a drone relay").defineInRange("relayBuildCost", 120, 10, 1000);
+    public static final IntValue RELAY_MAX_PER_TEAM = BUILDER.comment(
+                    "Max drone relays per team on the map (one per FOB as well)")
+            .defineInRange("relayMaxPerTeam", 2, 1, 10);
+
     // ===== Установки Frontline Combat Pack через стройку (АГС-17, «Корнет», ДШК) =====
 
     public static final IntValue FCP_AGS_BUILD_COST = BUILDER.comment(

@@ -70,6 +70,7 @@ public class InteractionEvents {
             "uncomplicatedfpv:mavic_drone_with_drop",
             "uncomplicatedfpv:reb",
             "uncomplicatedfpv:reb_mini",
+            "uncomplicatedfpv:drone_relay",
             "pwpwarfare:supply_crate",
             "vvp:mi8_mtv3",
             "vvp:mi8",

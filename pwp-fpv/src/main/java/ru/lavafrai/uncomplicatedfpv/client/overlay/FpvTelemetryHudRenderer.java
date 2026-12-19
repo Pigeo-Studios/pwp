@@ -287,7 +287,7 @@ public final class FpvTelemetryHudRenderer {
 
             int lqValue = OsdFormat.linkQuality(quality);
             lq = String.format(Locale.ROOT, "LQ %3d", lqValue);
-            rssi = OsdFormat.rssiDbm(quality) + "dBm";
+            rssi = OsdFormat.rssiDbm(quality) + "dBm" + (drone.isViaRelay() ? " RLY" : "");
 
             float power = SbwVehicleCompat.getPower(drone);
             double throttleValue = BatteryModel.throttle(power);

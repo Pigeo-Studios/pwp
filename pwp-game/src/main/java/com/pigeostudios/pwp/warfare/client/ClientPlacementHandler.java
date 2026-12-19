@@ -286,13 +286,18 @@ public class ClientPlacementHandler {
                                                 .setValue(VehicleStationBlock.FACING, Direction.NORTH))
                                         .setValue(VehicleStationBlock.VALID, isValid);
                                 renderGhostBlock(mc, habState, pose, 0, 0, 0);
-                            } else if (structureId == 24 || structureId == 25) {
+                            } else if (structureId == 24
+                                    || structureId == 25
+                                    || structureId == com.pigeostudios.pwp.warfare.build.Structure.DRONE_RELAY.wireId) {
+                                boolean relay =
+                                        structureId == com.pigeostudios.pwp.warfare.build.Structure.DRONE_RELAY.wireId;
                                 BlockState rebState = (BlockState)
                                         ((BlockState) ((BlockState) ((Block) ModBlocks.REB_CONSTRUCTION_BLOCK.get())
                                                                 .defaultBlockState()
                                                                 .setValue(RebConstructionBlock.FACING, Direction.NORTH))
                                                         .setValue(RebConstructionBlock.VALID, isValid))
-                                                .setValue(RebConstructionBlock.MINI, structureId == 25);
+                                                .setValue(RebConstructionBlock.MINI, structureId == 25)
+                                                .setValue(RebConstructionBlock.RELAY, relay);
                                 renderGhostBlock(mc, rebState, pose, 0, 0, 0);
                             } else {
                                 BlockState wallState =
@@ -459,6 +464,10 @@ public class ClientPlacementHandler {
 
         if (structureId == 25) {
             cost = (Integer) WarfareConfig.REB_MINI_BUILD_COST.get();
+        }
+
+        if (structureId == com.pigeostudios.pwp.warfare.build.Structure.DRONE_RELAY.wireId) {
+            cost = WarfareConfig.RELAY_BUILD_COST.get();
         }
 
         if (playerTeam.equals("NEUTRAL") && !mc.player.isCreative()) {

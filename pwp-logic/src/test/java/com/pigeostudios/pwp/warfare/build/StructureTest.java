@@ -55,6 +55,14 @@ class StructureTest {
     }
 
     @Test
+    void droneRelayIsOnePerFobEmplacement() {
+        assertEquals(Structure.DRONE_RELAY, Structure.byWireId(29));
+        assertEquals(Structure.Category.EMPLACEMENT, Structure.DRONE_RELAY.category);
+        assertEquals(Structure.CONFIG_COST, Structure.DRONE_RELAY.cost);
+        assertEquals(1, Structure.DRONE_RELAY.perFob);
+    }
+
+    @Test
     void everyCategoryHasItems() {
         for (Structure.Category c : Structure.Category.values())
             assertTrue(!Structure.of(c).isEmpty(), c.name());

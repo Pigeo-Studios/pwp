@@ -69,6 +69,7 @@ pwp-game/src/main/java/com/pigeostudios/pwp/warfare/staging/StagingService.java 
 # Причина — почему врагу можно знать (видно глазом, нужно для рисования). Проверка synced в tools/check_leaks.py.
 pwp-fpv/src/main/java/ru/lavafrai/uncomplicatedfpv/entity/AddonDroneEntity.java  synced:SIGNAL_QUALITY  # качество связи дрона — HUD оператора; врагу видно лишь, что дрон под РЭБ (он и так видит дрон и свою РЭБ)
 pwp-fpv/src/main/java/ru/lavafrai/uncomplicatedfpv/entity/AddonDroneEntity.java  synced:SIGNAL_LOST  # обрыв связи — дрон падает у всех на глазах; позиция оператора убрана из синхронизации (18.12)
+pwp-fpv/src/main/java/ru/lavafrai/uncomplicatedfpv/entity/AddonDroneEntity.java  synced:VIA_RELAY  # связь через свой ретранслятор — «RLY» на OSD оператора; врагу лишь «рядом мачта его команды», а мачта 5 блоков и так видна глазом
 pwp-fpv/src/main/java/ru/lavafrai/uncomplicatedfpv/entity/BaseRebEntity.java  synced:HEALTH  # прочность РЭБ — ломается на глазах, нужна для рисования повреждений
 pwp-fpv/src/main/java/ru/lavafrai/uncomplicatedfpv/entity/BaseRebEntity.java  synced:IS_ENABLED  # РЭБ включена — видно по индикатору/звуку на месте
 pwp-fpv/src/main/java/ru/lavafrai/uncomplicatedfpv/entity/Shahed136Entity.java  synced:HEALTH  # прочность Шахеда — сбивают на глазах; цель и рация НЕ синхронизируются (только сервер, 18.12)

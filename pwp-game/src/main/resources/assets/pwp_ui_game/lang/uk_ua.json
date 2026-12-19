@@ -8,6 +8,7 @@
   "pwp_ui_game.radial.no_fob": "Поруч немає свого ФОБу",
   "pwp_ui_game.radial.hab_not_needed": "Не потрібен: спавн біля рації ФОБу",
   "pwp_ui_game.radial.desc.hab": "Точка спавну ФОБу. Один на ФОБ",
+  "pwp_ui_game.radial.desc.drone_relay": "Стій біля щогли — твій дрон летить далі, РЕБ біля щогли не глушить",
   "pwp_ui_game.radial.crate_ammo_of": "Боєприпаси: %s / %s",
   "pwp_ui_game.radial.crate_build_of": "Будматеріали: %s / %s",
   "entity.pwpwarfare.supply_crate": "Ящик постачання",
