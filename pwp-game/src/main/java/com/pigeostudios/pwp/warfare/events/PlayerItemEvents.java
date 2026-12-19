@@ -318,7 +318,7 @@ public final class PlayerItemEvents {
                 if (owner != null && owner.getTeam() != null) {
                     team = owner.getTeam().getName().toUpperCase();
                     WarfareData.of(entity).putString(WarfareKeys.VEHICLE_TEAM, team);
-                    WarfareData.of(entity).putString(WarfareKeys.VEHICLE_TYPE, "Mine");
+                    WarfareData.of(entity).putString(WarfareKeys.VEHICLE_TYPE, WarfareWorldData.VehicleRecord.MINE);
                 }
             }
             if (!team.equals("NEUTRAL")) {

@@ -127,7 +127,8 @@ public final class RoleChangeService {
         }
         Source best = null;
         for (var rec : data.vehicles.markedVehicles) {
-            if (rec.uuid == null || !team.equalsIgnoreCase(rec.team)) continue;
+            // мина в списке техники только ради значка — у неё роль не меняют
+            if (rec.uuid == null || rec.isMine() || !team.equalsIgnoreCase(rec.team)) continue;
             Entity e = level.getEntity(rec.uuid);
             if (e == null || e.distanceToSqr(p) > r2) continue;
             RoleSource.Kind k = RoleSource.ofVehicle(rec.category);

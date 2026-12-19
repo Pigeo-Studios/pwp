@@ -448,6 +448,14 @@ public class InteractionEvents {
         if (event.getLevel().isClientSide()) return;
         if (!(event.getEntityMounting() instanceof ServerPlayer player)) return;
 
+        // на поставленную мину не садятся (SBW даёт ей место): иначе «в машине» открывались меню техники и смена роли
+        if (WarfareWorldData.VehicleRecord.isMine(event.getEntityBeingMounted())
+                && !player.isCreative()
+                && !player.isSpectator()) {
+            event.setCanceled(true);
+            return;
+        }
+
         if (!(Boolean) WarfareConfig.REQUIRE_SL_PERMISSION_TO_DRIVE.get()) return;
         if (player.isCreative() || player.isSpectator()) return;
         if (BotDirection.isDirected(player)) return; // актёра «Режиссёра» садит сервер, правила экипажа не для съёмки

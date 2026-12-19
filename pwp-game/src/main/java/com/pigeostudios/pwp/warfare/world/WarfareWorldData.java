@@ -1631,6 +1631,21 @@ public class WarfareWorldData extends SavedData {
             this.ticketPenalty = ticketPenalty;
         }
 
+        /** Тип записи поставленной мины (TM-62/Claymore из {@code PlayerItemEvents}) — только значок на карте. */
+        public static final String MINE = "Mine";
+
+        /** Запись — поставленная мина, не машина: ни меню техники, ни посадки, ни смены роли. */
+        public boolean isMine() {
+            return MINE.equals(this.type);
+        }
+
+        /** Сущность — поставленная мина PWP (тип пишет {@code PlayerItemEvents} при постановке). */
+        public static boolean isMine(net.minecraft.world.entity.Entity e) {
+            return e != null
+                    && MINE.equals(com.pigeostudios.pwp.warfare.data.state.WarfareData.of(e)
+                            .getString(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.VEHICLE_TYPE));
+        }
+
         public CompoundTag save() {
             CompoundTag tag = new CompoundTag();
             tag.putUUID("UUID", this.uuid);

@@ -174,6 +174,8 @@ public final class VehicleActionService {
         if (!WarfareData.of(v).contains(WarfareKeys.VEHICLE_TEAM) && !LobbyRangeService.isVehicle(v)) return null;
         // постройка-установка (ДШК, АГС, «Корнет», миномёт, РЭБ) — не техника: ни закрепления, ни замка, ни ролей
         if (Emplacements.is(v)) return null;
+        // поставленная мина (Claymore/TM-62) записана как «техника» ради значка — меню машины у неё нет
+        if (WarfareWorldData.VehicleRecord.isMine(v)) return null;
         if (p.getVehicle() != v && p.distanceTo(v) > MAX_DIST) return null;
         return v;
     }
