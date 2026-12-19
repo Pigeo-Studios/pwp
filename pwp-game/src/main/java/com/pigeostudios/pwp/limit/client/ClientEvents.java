@@ -63,6 +63,11 @@ public class ClientEvents {
             event.setCanceled(true);
             return;
         }
+        // блок оружия TaCZ (патроны цифрами, строка версии) — его место у MagazineHud: магазины как в Squad, без счёта
+        if (id.equals(com.pigeostudios.pwp.warfare.client.hud.MagazineHud.TACZ_GUN_HUD)) {
+            event.setCanceled(true);
+            return;
+        }
         if (id.equals(VanillaGuiOverlay.CROSSHAIR.id()) && !mc.player.isSpectator()) {
             event.setCanceled(true);
             return;

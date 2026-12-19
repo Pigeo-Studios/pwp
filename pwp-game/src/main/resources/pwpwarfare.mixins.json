@@ -19,7 +19,8 @@
      "DamageModifierCompatMixin",
      "ExplosionAccessor",
      "LivingEntityHealthAccessor",
-     "EnemyHealthMaskMixin"
+     "EnemyHealthMaskMixin",
+     "TaczMagazineReloadMixin"
   ],
   "client": [
      "PlayerModelMixin",

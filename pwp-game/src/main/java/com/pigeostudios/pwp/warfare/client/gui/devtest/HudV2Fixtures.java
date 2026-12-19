@@ -13,7 +13,6 @@ import com.pigeostudios.pwp.warfare.hud.SquadListOrder;
 import com.pwp.coreclient.gui.devtest.UiGallery;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.ui.KeyNames;
-import com.pwp.coreclient.ui.UIAudit;
 import com.pwp.coreclient.ui.hud.Hud;
 import com.pwp.coreclient.ui.hud.HudHotbar;
 import com.pwp.coreclient.ui.hud.HudPrompt;
@@ -140,42 +139,28 @@ public final class HudV2Fixtures {
         }
 
         /**
-         * Заглушка блока оружия TaCZ ({@code GunHudOverlay} 1.2.0) той же геометрии ({@link HudZones#gunHud()}): силуэт
-         * ствола 39×13 с {@code (w−117, h−44)}, черта, патроны ×1,5 с {@code (w−70, h−43)}, запас ×0,8. Текст — прямым
-         * {@code drawString}, как у TaCZ (это чужой HUD, проверка размеров PWP его не меряет); место — контейнер для
-         * проверки наложений.
+         * Блок оружия PWP ({@code MagazineHud}, вместо HUD TaCZ) в зоне {@link HudZones#gunHud()}: заглушка силуэта
+         * ствола 39×13 у правого края (в игре — текстура ганпака), режим огня, ряд магазинов под зоной.
          */
         private void gunHudStub(GuiGraphics g, HudZones z) {
-            // чужой HUD: место и размеры задаёт TaCZ (вплотную к краю, запас ×0,8), проверка PWP его не меряет —
-            // иначе OUT_OF_BOUNDS/TINY_TEXT на заглушке (аудит slot7); наложения с плашками PWP держит тест HudZones
-            UIAudit.suspend(true);
-            try {
-                drawGunStub(g);
-                // ряд магазинов PWP под блоком TaCZ: 22 из 30 в стволе, 5 полных и неполный в запасе
-                com.pigeostudios.pwp.warfare.client.hud.MagazineHud.draw(
-                        g, z, width, com.pigeostudios.pwp.warfare.hud.MagazineRow.of(22, 30, 165, 8), false);
-            } finally {
-                UIAudit.suspend(false);
-            }
+            drawGunStub(g, z);
+            com.pigeostudios.pwp.warfare.client.hud.MagazineHud.drawGun(
+                    g, z, null, Component.translatable("gui.pwpwarfare.hud.fire.auto"));
+            // 22 из 30 в стволе; в подсумке 4 полных и два недострелянных (вынуты на тактической перезарядке)
+            com.pigeostudios.pwp.warfare.client.hud.MagazineHud.draw(
+                    g,
+                    z,
+                    width,
+                    com.pigeostudios.pwp.warfare.hud.MagazineRow.of(22, 30, new int[] {30, 30, 30, 30, 17, 6}, 8),
+                    false);
         }
 
-        private void drawGunStub(GuiGraphics g) {
-            int w = width, h = height;
+        private void drawGunStub(GuiGraphics g, HudZones z) {
+            int r = z.gunHud().right() - HudZones.EDGE, y = z.gunHud().y() + 1;
             int gun = 0xFFB0B0B0;
-            g.fill(w - 117, h - 40, w - 80, h - 36, gun); // ствол и ствольная коробка
-            g.fill(w - 104, h - 36, w - 99, h - 31, gun); // магазин
-            g.fill(w - 92, h - 36, w - 86, h - 33, gun); // рукоять
-            g.fill(w - 75, h - 43, w - 74, h - 25, 0xFFFFFFFF); // черта TaCZ
-            var font = Minecraft.getInstance().font;
-            g.pose().pushPose();
-            g.pose().scale(1.5F, 1.5F, 1F);
-            g.drawString(font, "30", (int) ((w - 70) / 1.5F), (int) ((h - 43) / 1.5F), 0xFFFFFFFF, false);
-            g.pose().popPose();
-            g.pose().pushPose();
-            g.pose().scale(0.8F, 0.8F, 1F);
-            int ax = w - 68 + (int) (font.width("30") * 1.5F);
-            g.drawString(font, "0180", (int) (ax / 0.8F), (int) ((h - 43) / 0.8F), 0xFFAAAAAA, false);
-            g.pose().popPose();
+            g.fill(r - 39, y + 4, r - 2, y + 8, gun); // ствол и ствольная коробка
+            g.fill(r - 26, y + 8, r - 21, y + 13, gun); // магазин
+            g.fill(r - 14, y + 8, r - 8, y + 11, gun); // рукоять
         }
 
         private static boolean longs() {
