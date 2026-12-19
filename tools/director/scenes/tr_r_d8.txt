@@ -1,0 +1,236 @@
+# Д8. FPV (К17, К20, К21, К22, К23). FPV-дрон синих летит от оператора над отрядом в танк красных.
+# Проходы: K17 (взлёт над камерой) -> K20 (над головами отряда) -> K21 (SHELL за дроном сквозь дым) -> K22 (POV глазами дрона) -> K23 (взрыв танка).
+# Дрон: uncomplicatedfpv:fpv_drone, путь по точкам send drone key (глаза Режиссёра), полёт send drone fly 50 (50 км/ч = 13,9 блока/с), в конце подрыв.
+# Точки (f, r, h глаз): A(-24,5,4) над камерой K17 -> B(6,6,4) над отрядом -> D1(8,8,4) -> D2(18,9,2) -> D3(30,13,2) -> D4(40,16,2) борт танка.
+# Время полёта ~6,6-7 с (длина ~71 блока + разгон): замерить T касаний A, B, D4 по записи, подогнать wait в K20/K21/K23.
+# Танк (T-90A, f 40, r 16): BOT_10/BOT_11, башня на запад (aim по (-600,246)); красные BOT_12-15 стоят и стреляют (stay enemy). Остов LAV на f 20, r 12.
+# Оператор BOT_08 у дрона (f -30, r 4); раненый BOT_06 и тащащий BOT_07 рядом (NEW pwpbot down / drag).
+# Запуск: shoot.ps1 -Scene <имя файла без .txt> -Record. Формат строк - шапка DirectorAutoTest.java.
+# Расчёт координат: ПОЛЕ x = -590 + f, z = 238 + r (вправо = юг +z), yaw = -90 - Л; ДОР x = -676 - r, z = 20 + f, yaw = -Л.
+# Глаза камеры y = 65 + h, не ниже 66,0 (трава и лес сняты /fill в шапке); строки GROUND - ещё ниже; y ног = глаза - 1,62.
+wait 5
+close
+cmd gamemode creative
+team AUTO
+wait 3
+close
+cmd gamemode creative
+# Режиссёр без гравитации: ключ камеры ставится там, куда tp, а не там, куда он упал за 0,4 с. Нет атрибута - ключи на земле (глаза 66,6).
+cmd attribute @s forge:entity_gravity base set 0
+cmd pwpbot remove
+wait 1
+send scene new
+wait 1
+cmd pwpbot add 9 blue
+wait 0.5
+cmd pwpbot add 6 red
+wait 8
+# Неуязвимость ботов и техники выключена (падения и остовы настоящие).
+send env day clear false false
+wait 1
+cmd spreadplayers -590 238 0 1 false @s
+# Чанки на дальнем tp не успевают: ждать >= 9 с (SCOUT).
+wait 14
+# Чистка своих сущностей прошлых дублей (все мои сущности несут тег tr).
+cmd kill @e[tag=tr]
+wait 0.5
+cmd forceload add -640 205 -505 275
+# Лес и трава сняты на всём поле боя x -672..-525, z 214..282: к западу от x -600 хвойный лес (записью Д1), камера шла в кронах.
+cmd forceload add -672 214 -525 282
+wait 6
+cmd fill -672 65 214 -628 78 263 air replace #minecraft:leaves
+cmd fill -672 65 214 -628 78 263 air replace #minecraft:logs
+cmd fill -672 79 214 -628 92 263 air replace #minecraft:leaves
+cmd fill -672 79 214 -628 92 263 air replace #minecraft:logs
+cmd fill -672 65 214 -628 66 263 air replace minecraft:grass
+cmd fill -672 65 214 -628 66 263 air replace minecraft:tall_grass
+cmd fill -672 65 214 -628 66 263 air replace minecraft:fern
+cmd fill -672 65 214 -628 66 263 air replace minecraft:large_fern
+cmd fill -672 65 264 -628 78 282 air replace #minecraft:leaves
+cmd fill -672 65 264 -628 78 282 air replace #minecraft:logs
+cmd fill -672 79 264 -628 92 282 air replace #minecraft:leaves
+cmd fill -672 79 264 -628 92 282 air replace #minecraft:logs
+cmd fill -672 65 264 -628 66 282 air replace minecraft:grass
+cmd fill -672 65 264 -628 66 282 air replace minecraft:tall_grass
+cmd fill -672 65 264 -628 66 282 air replace minecraft:fern
+cmd fill -672 65 264 -628 66 282 air replace minecraft:large_fern
+cmd fill -627 65 214 -583 78 263 air replace #minecraft:leaves
+cmd fill -627 65 214 -583 78 263 air replace #minecraft:logs
+cmd fill -627 79 214 -583 92 263 air replace #minecraft:leaves
+cmd fill -627 79 214 -583 92 263 air replace #minecraft:logs
+cmd fill -627 65 214 -583 66 263 air replace minecraft:grass
+cmd fill -627 65 214 -583 66 263 air replace minecraft:tall_grass
+cmd fill -627 65 214 -583 66 263 air replace minecraft:fern
+cmd fill -627 65 214 -583 66 263 air replace minecraft:large_fern
+cmd fill -627 65 264 -583 78 282 air replace #minecraft:leaves
+cmd fill -627 65 264 -583 78 282 air replace #minecraft:logs
+cmd fill -627 79 264 -583 92 282 air replace #minecraft:leaves
+cmd fill -627 79 264 -583 92 282 air replace #minecraft:logs
+cmd fill -627 65 264 -583 66 282 air replace minecraft:grass
+cmd fill -627 65 264 -583 66 282 air replace minecraft:tall_grass
+cmd fill -627 65 264 -583 66 282 air replace minecraft:fern
+cmd fill -627 65 264 -583 66 282 air replace minecraft:large_fern
+cmd fill -582 65 214 -538 78 263 air replace #minecraft:leaves
+cmd fill -582 65 214 -538 78 263 air replace #minecraft:logs
+cmd fill -582 79 214 -538 92 263 air replace #minecraft:leaves
+cmd fill -582 79 214 -538 92 263 air replace #minecraft:logs
+cmd fill -582 65 214 -538 66 263 air replace minecraft:grass
+cmd fill -582 65 214 -538 66 263 air replace minecraft:tall_grass
+cmd fill -582 65 214 -538 66 263 air replace minecraft:fern
+cmd fill -582 65 214 -538 66 263 air replace minecraft:large_fern
+cmd fill -582 65 264 -538 78 282 air replace #minecraft:leaves
+cmd fill -582 65 264 -538 78 282 air replace #minecraft:logs
+cmd fill -582 79 264 -538 92 282 air replace #minecraft:leaves
+cmd fill -582 79 264 -538 92 282 air replace #minecraft:logs
+cmd fill -582 65 264 -538 66 282 air replace minecraft:grass
+cmd fill -582 65 264 -538 66 282 air replace minecraft:tall_grass
+cmd fill -582 65 264 -538 66 282 air replace minecraft:fern
+cmd fill -582 65 264 -538 66 282 air replace minecraft:large_fern
+cmd fill -537 65 214 -525 78 263 air replace #minecraft:leaves
+cmd fill -537 65 214 -525 78 263 air replace #minecraft:logs
+cmd fill -537 79 214 -525 92 263 air replace #minecraft:leaves
+cmd fill -537 79 214 -525 92 263 air replace #minecraft:logs
+cmd fill -537 65 214 -525 66 263 air replace minecraft:grass
+cmd fill -537 65 214 -525 66 263 air replace minecraft:tall_grass
+cmd fill -537 65 214 -525 66 263 air replace minecraft:fern
+cmd fill -537 65 214 -525 66 263 air replace minecraft:large_fern
+cmd fill -537 65 264 -525 78 282 air replace #minecraft:leaves
+cmd fill -537 65 264 -525 78 282 air replace #minecraft:logs
+cmd fill -537 79 264 -525 92 282 air replace #minecraft:leaves
+cmd fill -537 79 264 -525 92 282 air replace #minecraft:logs
+cmd fill -537 65 264 -525 66 282 air replace minecraft:grass
+cmd fill -537 65 264 -525 66 282 air replace minecraft:tall_grass
+cmd fill -537 65 264 -525 66 282 air replace minecraft:fern
+cmd fill -537 65 264 -525 66 282 air replace minecraft:large_fern
+# Остатки старых проверок (hub_block/rally из caps): зелёные голограммы ФОБа в поле.
+cmd fill -606 65 246 -592 74 254 air
+cmd fill -580 65 220 -566 74 228 air
+cmd fill -640 65 230 -628 74 246 air
+wait 2
+cmd summon superbwarfare:t_90a -550 66.5 254 {Tags:["tr","tank"],Rotation:[90f,0f]}
+cmd summon superbwarfare:lav_25 -570 66.5 250 {Tags:["tr","wreck"],Rotation:[-90f,0f]}
+wait 3
+cmd tp BOT_08 -619.5 66 242.5 -90 0
+cmd tp BOT_06 -615.5 66 240.5 -90 0
+cmd tp BOT_07 -616.5 66 242.5 -90 0
+cmd tp BOT_01 -589.5 66 234.5 -90 0
+cmd tp BOT_02 -587.5 66 238.5 -90 0
+cmd tp BOT_03 -585.5 66 242.5 -90 0
+cmd tp BOT_04 -583.5 66 236.5 -90 0
+cmd tp BOT_05 -581.5 66 244.5 -90 0
+cmd tp BOT_09 -609.5 66 246.5 -90 0
+cmd tp BOT_12 -545.5 66 248.5 90 0
+cmd tp BOT_13 -543.5 66 251.5 90 0
+cmd tp BOT_14 -544.5 66 256.5 90 0
+cmd tp BOT_15 -541.5 66 253.5 90 0
+send kit BOT:BOT_01 Officer
+send kit BOT:BOT_02 Medic
+send kit BOT:BOT_03 LMG
+send kit BOT:BOT_04 Rifleman
+send kit BOT:BOT_05 Assault
+send kit BOT:BOT_06 Grenadier
+send kit BOT:BOT_07 LAT
+send kit BOT:BOT_08 Rifleman
+send kit BOT:BOT_09 Marksman
+send kit BOT:BOT_10 Rifleman
+send kit BOT:BOT_11 Assault
+send kit BOT:BOT_12 LMG
+send kit BOT:BOT_13 LAT
+send kit BOT:BOT_14 Rifleman
+send kit BOT:BOT_15 Grenadier
+cmd damage @e[tag=wreck] 2000 minecraft:explosion
+wait 2
+cmd execute at @e[tag=tank,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=tank,limit=1]
+wait 1
+send crew BOT:BOT_10 driver
+wait 0.6
+cmd execute at @e[tag=tank,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=tank,limit=1]
+wait 1
+send crew BOT:BOT_11 gunner
+wait 0.6
+cmd tp @s -560 66 250 facing -600 65 246
+wait 0.5
+send gunner aim
+wait 0.5
+send infantry stay enemy
+wait 0.5
+send take remember
+wait 1
+# NEW
+cmd pwpbot down BOT_06
+# FALLBACK без down: cmd damage BOT_06 100 minecraft:generic
+wait 1
+# Точки полёта дрона: глаза Режиссёра = точки; y ног = глаза - 1,62. Задаются один раз.
+send drone clear
+wait 0.3
+# дрон A: f -24, r 5, h 4 -> x -614, z 243, y 69
+cmd tp @s -614 67.38 243 -90 0
+wait 0.4
+send drone key
+# дрон B: f 6, r 6, h 4 -> x -584, z 244, y 69
+cmd tp @s -584 67.38 244 -90 0
+wait 0.4
+send drone key
+# дрон D1: f 8, r 8, h 4 -> x -582, z 246, y 69
+cmd tp @s -582 67.38 246 -90 0
+wait 0.4
+send drone key
+# дрон D2: f 18, r 9, h 2 -> x -572, z 247, y 67
+cmd tp @s -572 65.38 247 -90 0
+wait 0.4
+send drone key
+# дрон D3: f 30, r 13, h 2 -> x -560, z 251, y 67
+cmd tp @s -560 65.38 251 -90 0
+wait 0.4
+send drone key
+# дрон D4: f 40, r 16, h 2 -> x -550, z 254, y 67
+cmd tp @s -550 65.38 254 -90 0
+wait 0.4
+send drone key
+reset
+wait 3
+# ============================================================
+# PASS K17: дрон поднимается и проходит над камерой (PATH с земли вверх)
+cmd say PASS K17
+cmd kill @e[tag=fpv]
+wait 0.3
+cmd summon uncomplicatedfpv:fpv_drone -619 66.2 244 {Tags:["tr","fpv"],Rotation:[-90f,0f]}
+wait 2
+cmd execute anchored eyes run tp @s -625.5 64.9 250.5 facing entity @e[tag=fpv,limit=1] feet
+wait 0.6
+send drone pick
+wait 0.3
+camera clear
+# P1: f -35, r 8, h 1.5, Л0, -5  ->  x -625, z 246, глаза y 66.5
+cmd tp @s -625 64.88 246 -90 -5
+wait 0.4
+camera key
+# P2: f -33, r 8, h 2, Л0, -25  ->  x -623, z 246, глаза y 67
+cmd tp @s -623 65.38 246 -90 -25
+wait 0.4
+camera key
+# P3: f -31, r 9, h 2.5, Л-10, -45  ->  x -621, z 247, глаза y 67.5
+cmd tp @s -621 65.88 247 -80 -45
+wait 0.4
+camera key
+# хвост пути (+1,5 с хода после последней точки)
+cmd tp @s -616.98 65.88 249.01 -80 -45
+wait 0.4
+camera key
+camera mode path
+camera speed 3
+camera ramp 1
+camera start
+wait 0.8
+# PEAK 37.5: дрон отрывается от земли (T0 = send drone fly; над камерой ~T+1,2)
+action
+send drone fly 50
+wait 6.5
+reset
+wait 3
+camera stop
+reset
+wait 2
+cmd forceload remove all
+wait 2
+quit

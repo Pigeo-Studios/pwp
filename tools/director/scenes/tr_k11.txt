@@ -1,0 +1,172 @@
+# К11 (пересъёмка). Танк fcp:t72b3 с ботом-водителем проходит вплотную сбоку от камеры у земли.
+# Танк едет на запад по z 262 (на z 252 в первой попытке танк застрял на земляном блоке) (12 км/ч), камера у земли (глаза 66,2) в 3,7 блока южнее оси: гусеница и борт в 1,85 блока от камеры. Камера медленно ползёт навстречу (2,5 б/с) и задирает взгляд вверх.
+# Наблюдатель (камера Режиссёра) бесколлизионный: танк его не сбивает. Хвост пути +1,5 с, интерфейс не должен появляться до конца прохода.
+# Запуск: shoot.ps1 -Scene <имя файла без .txt> -Record. Формат строк - шапка DirectorAutoTest.java.
+# Расчёт координат: ПОЛЕ x = -590 + f, z = 238 + r (вправо = юг +z), yaw = -90 - Л; ДОР x = -676 - r, z = 20 + f, yaw = -Л.
+# Глаза камеры y = 65 + h, не ниже 66,0 (трава и лес сняты /fill в шапке); строки GROUND - ещё ниже; y ног = глаза - 1,62.
+wait 5
+close
+cmd gamemode creative
+team AUTO
+wait 3
+close
+cmd gamemode creative
+# Режиссёр без гравитации: ключ камеры ставится там, куда tp, а не там, куда он упал за 0,4 с. Нет атрибута - ключи на земле (глаза 66,6).
+cmd attribute @s forge:entity_gravity base set 0
+cmd pwpbot remove
+wait 1
+send scene new
+wait 1
+wait 0.5
+cmd pwpbot add 1 red
+wait 8
+# Неуязвимость ботов и техники выключена (падения и остовы настоящие).
+send env day clear false false
+wait 1
+cmd spreadplayers -556 266 0 1 false @s
+# Чанки на дальнем tp не успевают: ждать >= 9 с (SCOUT).
+wait 14
+# Чистка своих сущностей прошлых дублей (все мои сущности несут тег tr).
+cmd kill @e[tag=tr]
+wait 0.5
+# Лес и трава сняты на всём поле боя x -672..-525, z 214..282: к западу от x -600 хвойный лес (записью Д1), камера шла в кронах.
+cmd forceload add -672 214 -525 282
+wait 6
+cmd fill -672 65 214 -628 78 263 air replace #minecraft:leaves
+cmd fill -672 65 214 -628 78 263 air replace #minecraft:logs
+cmd fill -672 79 214 -628 92 263 air replace #minecraft:leaves
+cmd fill -672 79 214 -628 92 263 air replace #minecraft:logs
+cmd fill -672 65 214 -628 66 263 air replace minecraft:grass
+cmd fill -672 65 214 -628 66 263 air replace minecraft:tall_grass
+cmd fill -672 65 214 -628 66 263 air replace minecraft:fern
+cmd fill -672 65 214 -628 66 263 air replace minecraft:large_fern
+cmd fill -672 65 264 -628 78 282 air replace #minecraft:leaves
+cmd fill -672 65 264 -628 78 282 air replace #minecraft:logs
+cmd fill -672 79 264 -628 92 282 air replace #minecraft:leaves
+cmd fill -672 79 264 -628 92 282 air replace #minecraft:logs
+cmd fill -672 65 264 -628 66 282 air replace minecraft:grass
+cmd fill -672 65 264 -628 66 282 air replace minecraft:tall_grass
+cmd fill -672 65 264 -628 66 282 air replace minecraft:fern
+cmd fill -672 65 264 -628 66 282 air replace minecraft:large_fern
+cmd fill -627 65 214 -583 78 263 air replace #minecraft:leaves
+cmd fill -627 65 214 -583 78 263 air replace #minecraft:logs
+cmd fill -627 79 214 -583 92 263 air replace #minecraft:leaves
+cmd fill -627 79 214 -583 92 263 air replace #minecraft:logs
+cmd fill -627 65 214 -583 66 263 air replace minecraft:grass
+cmd fill -627 65 214 -583 66 263 air replace minecraft:tall_grass
+cmd fill -627 65 214 -583 66 263 air replace minecraft:fern
+cmd fill -627 65 214 -583 66 263 air replace minecraft:large_fern
+cmd fill -627 65 264 -583 78 282 air replace #minecraft:leaves
+cmd fill -627 65 264 -583 78 282 air replace #minecraft:logs
+cmd fill -627 79 264 -583 92 282 air replace #minecraft:leaves
+cmd fill -627 79 264 -583 92 282 air replace #minecraft:logs
+cmd fill -627 65 264 -583 66 282 air replace minecraft:grass
+cmd fill -627 65 264 -583 66 282 air replace minecraft:tall_grass
+cmd fill -627 65 264 -583 66 282 air replace minecraft:fern
+cmd fill -627 65 264 -583 66 282 air replace minecraft:large_fern
+cmd fill -582 65 214 -538 78 263 air replace #minecraft:leaves
+cmd fill -582 65 214 -538 78 263 air replace #minecraft:logs
+cmd fill -582 79 214 -538 92 263 air replace #minecraft:leaves
+cmd fill -582 79 214 -538 92 263 air replace #minecraft:logs
+cmd fill -582 65 214 -538 66 263 air replace minecraft:grass
+cmd fill -582 65 214 -538 66 263 air replace minecraft:tall_grass
+cmd fill -582 65 214 -538 66 263 air replace minecraft:fern
+cmd fill -582 65 214 -538 66 263 air replace minecraft:large_fern
+cmd fill -582 65 264 -538 78 282 air replace #minecraft:leaves
+cmd fill -582 65 264 -538 78 282 air replace #minecraft:logs
+cmd fill -582 79 264 -538 92 282 air replace #minecraft:leaves
+cmd fill -582 79 264 -538 92 282 air replace #minecraft:logs
+cmd fill -582 65 264 -538 66 282 air replace minecraft:grass
+cmd fill -582 65 264 -538 66 282 air replace minecraft:tall_grass
+cmd fill -582 65 264 -538 66 282 air replace minecraft:fern
+cmd fill -582 65 264 -538 66 282 air replace minecraft:large_fern
+cmd fill -537 65 214 -525 78 263 air replace #minecraft:leaves
+cmd fill -537 65 214 -525 78 263 air replace #minecraft:logs
+cmd fill -537 79 214 -525 92 263 air replace #minecraft:leaves
+cmd fill -537 79 214 -525 92 263 air replace #minecraft:logs
+cmd fill -537 65 214 -525 66 263 air replace minecraft:grass
+cmd fill -537 65 214 -525 66 263 air replace minecraft:tall_grass
+cmd fill -537 65 214 -525 66 263 air replace minecraft:fern
+cmd fill -537 65 214 -525 66 263 air replace minecraft:large_fern
+cmd fill -537 65 264 -525 78 282 air replace #minecraft:leaves
+cmd fill -537 65 264 -525 78 282 air replace #minecraft:logs
+cmd fill -537 79 264 -525 92 282 air replace #minecraft:leaves
+cmd fill -537 79 264 -525 92 282 air replace #minecraft:logs
+cmd fill -537 65 264 -525 66 282 air replace minecraft:grass
+cmd fill -537 65 264 -525 66 282 air replace minecraft:tall_grass
+cmd fill -537 65 264 -525 66 282 air replace minecraft:fern
+cmd fill -537 65 264 -525 66 282 air replace minecraft:large_fern
+# Остатки старых проверок (hub_block/rally из caps): зелёные голограммы ФОБа в поле.
+cmd fill -606 65 246 -592 74 254 air
+cmd fill -580 65 220 -566 74 228 air
+cmd fill -640 65 230 -628 74 246 air
+wait 2
+cmd summon fcp:t72b3 -588 66.5 262 {Tags:["tr","tank"],Rotation:[90f,0f]}
+wait 3
+cmd execute at @e[tag=tank,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=tank,limit=1]
+wait 1
+send crew BOT:BOT_01 driver
+wait 0.6
+send route clear 25 9
+wait 0.5
+cmd tp @s -540 66 262
+wait 0.5
+send route add 25 9
+wait 0.5
+cmd tp @s -575 66 262
+wait 0.5
+send route add 25 9
+wait 0.5
+send route speed 12 9
+wait 0.5
+send route line 12 9
+wait 1.5
+send take remember
+wait 1
+# Прогрев двигателя FCP: короткий прогон.
+action
+wait 9
+reset
+wait 3
+# ============================================================
+# PASS K11: танк проходит вплотную сбоку, камера у земли ползёт навстречу и смотрит вверх
+cmd say PASS K11
+camera clear
+# P1: x -564, z 265.5, глаза y 66.2, yaw -90, pitch +0
+cmd tp @s -564 64.58 265.5 -90 0
+wait 0.4
+camera key
+# P2: x -558, z 265.5, глаза y 66.2, yaw -110, pitch -3
+cmd tp @s -558 64.58 265.5 -110 -3
+wait 0.4
+camera key
+# P3: x -552, z 265.5, глаза y 66.2, yaw -150, pitch -8
+cmd tp @s -552 64.58 265.5 -150 -8
+wait 0.4
+camera key
+# хвост пути (+1,5 с хода после последней точки)
+cmd tp @s -549 64.58 265.5 -150 -8
+wait 0.4
+camera key
+camera mode path
+camera speed 1.5
+camera ramp 1
+# Камера стартует позже «Мотор!»: цель сброшена (взгляд в небо), режим follow без цели не стартует.
+look 0 -90
+camera target
+look -90 0
+camera mode follow
+action
+# Расчёт: танк x(t) = -538 - 3,3 t, камера идёт с T+1 на 1,5 б/с; встреча около T+5.
+wait 0.5
+camera mode path
+camera start
+wait 9.5
+reset
+wait 3
+camera stop
+reset
+wait 2
+cmd forceload remove all
+wait 2
+quit

@@ -1,7 +1,11 @@
 package com.pigeostudios.pwp.warfare.director;
 
+import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils;
 import com.atsuishio.superbwarfare.init.ModItems;
+import com.atsuishio.superbwarfare.item.projectile.MortarShellItem;
+import com.atsuishio.superbwarfare.tools.TrajectoryCalculator;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.events.VehicleLossEvents;
@@ -17,6 +21,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -26,9 +31,10 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Техника «Режиссёра»: экипаж из ботов, водитель на маршруте и наводчик. Водитель жмёт те же клавиши, что живой, —
- * {@code VehicleEntity.processInput} (биты {@link RouteDriver}); движение считает сам SBW. Наводчик доворачивает башню
- * ({@code turretAutoAimFromVector}) и стреляет {@code vehicleShoot} — тем же вызовом, что пакет огня клиента. Мотор FCP
- * заводится, как удержанием клавиши.
+ * {@code VehicleEntity.processInput} (биты {@link RouteDriver}); движение считает сам SBW. Наводчик смотрит вдоль
+ * нужного ствола (баллистика SBW), башню за взглядом SBW доворачивает сам ({@code adjustTurretAngle}, своей скоростью),
+ * и стреляет {@code vehicleShoot} — тем же вызовом, что пакет огня клиента. Миномёт мест не имеет: его наводит
+ * ближайший бот-расчёт штатными полями SBW. Мотор FCP заводится, как удержанием клавиши.
  */
 final class DirectorDrive {
     private static final Logger LOG = LoggerFactory.getLogger(DirectorDrive.class);
@@ -43,6 +49,14 @@ final class DirectorDrive {
     private static final int SHOT_EVERY = 4;
     /** Где наводчик ищет врага. */
     private static final double ENEMY_RANGE = 160;
+    /** «Огонь сейчас» ждёт наводки ствола не дольше (тиков), потом стреляет как есть. */
+    private static final int FIRE_WAIT = 60;
+    /** Ствол «навёлся», если отклонение не больше (градусов). */
+    private static final double ALIGNED_DEG = 1.5;
+    /** Расчёт миномёта — бот не дальше (блоков). */
+    private static final double CREW_RANGE = 6;
+    /** «Огонь сейчас»: машина → тик, после которого стрелять, даже если ствол не довернулся. */
+    private static final Map<UUID, Long> FIRE_ONCE = new HashMap<>();
 
     /** Водители колонны: машина → её место на маршруте. */
     private static final Map<UUID, RouteDriver> DRIVERS = new HashMap<>();
@@ -216,6 +230,8 @@ final class DirectorDrive {
         for (Entity e : List.copyOf(DirectorService.vehicleEntities(level))) {
             if (e instanceof VehicleEntity v && !VehicleLossEvents.isWreck(v)) gunner(level, v, scene);
         }
+        // «огонь сейчас» без наводчика или без цели — не висит вечно
+        FIRE_ONCE.values().removeIf(deadline -> ticks > deadline + FIRE_WAIT);
     }
 
     /** Бот на месте водителя или null. */
@@ -227,45 +243,160 @@ final class DirectorDrive {
     }
 
     private static void gunner(ServerLevel level, VehicleEntity v, DirectorScene scene) {
-        if (DirectorScene.GUNNER_OFF.equals(scene.gunner) || !v.hasTurret()) return;
-        int seat = v.getTurretControllerIndex();
-        ServerPlayer bot = null;
-        for (Entity p : v.getPassengers()) {
-            if (v.getSeatIndex(p) == seat && p instanceof ServerPlayer sp && Bots.isBot(sp)) bot = sp;
-        }
+        if (DirectorScene.GUNNER_OFF.equals(scene.gunner)) return;
+        boolean mortar = v instanceof MortarEntity;
+        if (!mortar && !v.hasTurret()) return;
+        ServerPlayer bot = mortar ? mortarCrew(level, v) : seatedGunner(v);
         if (bot == null) return;
         Vec3 target = null;
-        if (DirectorScene.GUNNER_POINT.equals(scene.gunner) && scene.gunnerTarget != null) {
+        boolean onPoint =
+                DirectorScene.GUNNER_POINT.equals(scene.gunner) || DirectorScene.GUNNER_AIM.equals(scene.gunner);
+        if (onPoint && scene.gunnerTarget != null) {
             target = new Vec3(scene.gunnerTarget[0], scene.gunnerTarget[1], scene.gunnerTarget[2]);
         } else if (DirectorScene.GUNNER_ENEMY.equals(scene.gunner)) {
             Entity enemy = enemyOf(level, v, bot);
             if (enemy != null) target = enemy.getBoundingBox().getCenter();
         }
         if (target == null) return;
-        // взгляд бота — на цель (башни части машин идут за взглядом наводчика)
-        Vec3 to = target.subtract(bot.getEyePosition());
-        float yaw = CameraPath.lookYaw(0, 0, to.x, to.z);
-        float pitch = CameraPath.lookPitch(to.x, to.y, to.z);
-        bot.setYRot(yaw);
-        bot.setYHeadRot(yaw);
-        bot.setXRot(pitch);
+        try {
+            Vec3 dir = mortar ? aimMortar((MortarEntity) v, bot, target) : aimSeated(v, bot, target);
+            // «point» и «enemy» бьют сами, пока идёт дубль; «aim» молчит — только «огонь сейчас»
+            boolean auto = !DirectorScene.GUNNER_AIM.equals(scene.gunner)
+                    && DirectorService.rolling()
+                    && ticks % SHOT_EVERY == 0;
+            Long deadline = FIRE_ONCE.get(v.getUUID());
+            // «огонь сейчас»: ждёт, пока ствол дойдёт до наводки (башня крутится со скоростью SBW), но не дольше
+            boolean once = deadline != null && (aligned(v, mortar, dir) || ticks >= deadline);
+            if (!auto && !once) return;
+            boolean fired = mortar ? shootMortar((MortarEntity) v, bot, target) : shootSeated(v, bot, target);
+            if (once && fired) FIRE_ONCE.remove(v.getUUID());
+        } catch (RuntimeException ex) {
+            LogOnce.warn(LOG, "director-gunner", "Режиссёр: SBW не принял наводку или выстрел", ex);
+        }
+    }
+
+    /** Бот на месте управления башней или null. */
+    private static ServerPlayer seatedGunner(VehicleEntity v) {
+        int seat = v.getTurretControllerIndex();
+        for (Entity p : v.getPassengers()) {
+            if (v.getSeatIndex(p) == seat && p instanceof ServerPlayer sp && Bots.isBot(sp)) return sp;
+        }
+        return null;
+    }
+
+    /** Расчёт миномёта: ближайший пеший живой бот рядом (у миномёта SBW мест нет — стреляет стоящий рядом). */
+    static ServerPlayer mortarCrew(ServerLevel level, VehicleEntity v) {
+        ServerPlayer best = null;
+        double bestDist = CREW_RANGE * CREW_RANGE;
+        for (ServerPlayer p : level.players()) {
+            if (!Bots.isBot(p) || !p.isAlive() || p.isPassenger()) continue;
+            double d = p.distanceToSqr(v);
+            if (d < bestDist) {
+                best = p;
+                bestDist = d;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Танк и прочие с башней: бот на месте наводчика смотрит вдоль нужного направления ствола (с поправкой на
+     * падение снаряда), а башню к взгляду SBW доворачивает сам каждый тик ({@code adjustTurretAngle}) со своей
+     * скоростью поворота — видно, как башня идёт. Возвращает нужное направление ствола.
+     */
+    private static Vec3 aimSeated(VehicleEntity v, ServerPlayer bot, Vec3 target) {
+        Vec3 dir = launch(
+                v, v.getShootPos(bot, 1F), target, v.getProjectileVelocity(bot), v.getProjectileGravity(bot), false);
+        face(bot, dir);
         // боекомплект на съёмке бесконечный: SBW так считает, если у кого-то из экипажа есть творческий ящик патронов
         // (машина, поставленная командой, приезжает пустой — canShoot ложь); ящик живёт в инвентаре бота-актёра
         Item box = ModItems.CREATIVE_AMMO_BOX.get();
         if (!bot.getInventory().hasAnyOf(Set.of(box))) bot.getInventory().add(new ItemStack(box));
-        try {
-            v.turretAutoAimFromVector(target);
-            if (DirectorService.rolling() && ticks % SHOT_EVERY == 0) {
-                if (v.canShoot(bot)) {
-                    v.vehicleShoot(bot, (UUID) null, target);
-                    shots++;
-                } else {
-                    refused++;
-                }
-            }
-        } catch (RuntimeException ex) {
-            LogOnce.warn(LOG, "director-gunner", "Режиссёр: SBW не принял наводку или выстрел", ex);
+        return dir;
+    }
+
+    /**
+     * Миномёт: курс и угол — штатные поля SBW ({@code look} и {@code TARGET_PITCH}, как при наводке по бумаге
+     * огневых данных), миномёт доворачивается сам; навесная траектория, если по углам возможна. Бот стоит у
+     * миномёта лицом к цели.
+     */
+    private static Vec3 aimMortar(MortarEntity m, ServerPlayer bot, Vec3 target) {
+        Vec3 dir = launch(
+                m, m.getEyePosition(), target, m.getProjectileVelocity("Main"), m.getProjectileGravity("Main"), true);
+        m.look(target);
+        m.getEntityData().set(MortarEntity.TARGET_PITCH, (float) -VehicleVecUtils.getXRotFromVector(dir));
+        Vec3 to = target.subtract(bot.getEyePosition());
+        float yaw = CameraPath.lookYaw(0, 0, to.x, to.z);
+        bot.setYRot(yaw);
+        bot.setYHeadRot(yaw);
+        bot.setXRot(10);
+        return dir;
+    }
+
+    private static boolean shootSeated(VehicleEntity v, ServerPlayer bot, Vec3 target) {
+        if (!v.canShoot(bot)) {
+            refused++;
+            return false;
         }
+        v.vehicleShoot(bot, (UUID) null, target);
+        shots++;
+        return true;
+    }
+
+    /** Мина в ствол и выстрел штатным путём SBW (звук досылки, через секунду — вылет); занят — false. */
+    private static boolean shootMortar(MortarEntity m, ServerPlayer bot, Vec3 target) {
+        Integer fireTime = m.getEntityData().get(MortarEntity.FIRE_TIME);
+        if (fireTime != null && fireTime != 0) return false;
+        if (!(m.getItems().get(0).getItem() instanceof MortarShellItem)) {
+            m.setItem(0, new ItemStack(ModItems.MORTAR_SHELL.get()));
+        }
+        m.vehicleShoot(bot, "Main", target);
+        bot.swing(InteractionHand.MAIN_HAND, true);
+        shots++;
+        return true;
+    }
+
+    /**
+     * Направление ствола на цель с падением снаряда — тем же расчётом, что у SBW ({@code TrajectoryCalculator}):
+     * настильная или навесная (что в пределах углов орудия); без баллистики — прямо на цель.
+     */
+    private static Vec3 launch(VehicleEntity v, Vec3 from, Vec3 target, double velocity, double gravity, boolean high) {
+        Vec3 straight = target.subtract(from);
+        if (velocity <= 0 || gravity <= 0) return straight;
+        // isDepressed = true — настильная
+        Vec3 first = TrajectoryCalculator.calculateLaunchVector(from, target, velocity, gravity, !high);
+        Vec3 second = TrajectoryCalculator.calculateLaunchVector(from, target, velocity, gravity, high);
+        if (first != null && pitchOk(v, first)) return first;
+        if (second != null && pitchOk(v, second)) return second;
+        if (first != null) return first;
+        return second != null ? second : straight;
+    }
+
+    private static boolean pitchOk(VehicleEntity v, Vec3 dir) {
+        double elevation = VehicleVecUtils.getXRotFromVector(dir);
+        return elevation >= v.getTurretMinPitch() && elevation <= v.getTurretMaxPitch();
+    }
+
+    /** Ствол уже смотрит туда, куда надо (в пределах {@link #ALIGNED_DEG}). */
+    private static boolean aligned(VehicleEntity v, boolean mortar, Vec3 dir) {
+        Vec3 barrel = mortar ? v.getLookAngle() : v.getBarrelVector(1F);
+        double len = barrel.length() * dir.length();
+        if (len < 1.0E-6) return false;
+        double cos = Math.max(-1, Math.min(1, barrel.dot(dir) / len));
+        return Math.toDegrees(Math.acos(cos)) <= ALIGNED_DEG;
+    }
+
+    private static void face(ServerPlayer bot, Vec3 dir) {
+        float yaw = CameraPath.lookYaw(0, 0, dir.x, dir.z);
+        float pitch = CameraPath.lookPitch(dir.x, dir.y, dir.z);
+        bot.setYRot(yaw);
+        bot.setYHeadRot(yaw);
+        bot.setXRot(pitch);
+    }
+
+    /** «Огонь сейчас»: каждый наводчик сцены даст один выстрел, как только ствол дойдёт до наводки. */
+    static void fireOnce(ServerLevel level) {
+        for (Entity e : DirectorService.vehicleEntities(level)) FIRE_ONCE.put(e.getUUID(), (long) ticks + FIRE_WAIT);
     }
 
     /** Ближайший враг наводчика: игрок или машина другой команды в прямой видимости. */

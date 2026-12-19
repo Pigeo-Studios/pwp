@@ -1,0 +1,41 @@
+# Пробная запись: низкий пролёт вдоль окраины деревни takmachka (x -590..-545, z 238), день, без ботов.
+# Проверка плавности камеры на видео: shoot.ps1 -Scene probe_camera -Record. Без burst/shot.
+wait 5
+close
+cmd gamemode creative
+team AUTO
+wait 3
+close
+cmd gamemode creative
+cmd pwpbot remove
+wait 1
+send scene new
+wait 1
+send env day clear true true
+wait 1
+cmd spreadplayers -590 238 0 1 false @s
+wait 5
+camera clear
+cmd tp @s -592 ~3 238 -90 3
+wait 3
+camera key
+cmd tp @s -575 ~ 240 -80 4
+wait 1
+camera key
+cmd tp @s -560 ~ 238 -70 2
+wait 1
+camera key
+cmd tp @s -545 ~ 236 -60 3
+wait 1
+camera key
+camera mode path
+camera speed 4
+camera ramp 1
+close
+wait 1
+camera start
+wait 14
+camera stop
+reset
+wait 2
+quit

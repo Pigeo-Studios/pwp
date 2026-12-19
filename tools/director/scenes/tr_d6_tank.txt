@@ -1,0 +1,363 @@
+# Д6. Танк (К11, К12, К13, К14). Танк красных (T-90A) проходит над камерой, наводится на LAV, стреляет.
+# Проходы: K11 (камера на земле, танк едет над ней) -> K12 (ствол в объектив, выстрел) -> K13 (SHELL за снарядом) -> K14 (LAV горит).
+# Танк: route (-530,257) -> (-540,256) -> (-550,254) = f 60..40, r 19..16, 15 км/ч; BOT_10 водитель, BOT_11 наводчик (если водитель ведёт башню - вторая строка вернёт ошибку).
+# ВАЖНО: цель наводчиков общая на все машины сцены, поэтому LAV без экипажа (декорация, не tracked); после K13 LAV пересоздаётся командой.
+# Красная пехота BOT_12-15 стоит и стреляет (infantry stay enemy): бегущей пехоты нет (общая цель на всех ботов).
+# Позиции камеры K12 посчитаны под конец маршрута танка (-550,254), нос на LAV (-575,244); сверить с записью, куда танк реально встал.
+# NEW: pwpbot down/up <имя>; пока нет - FALLBACK строки с cmd damage.
+# Запуск: shoot.ps1 -Scene <имя файла без .txt> -Record. Формат строк - шапка DirectorAutoTest.java.
+# Расчёт координат: ПОЛЕ x = -590 + f, z = 238 + r (вправо = юг +z), yaw = -90 - Л; ДОР x = -676 - r, z = 20 + f, yaw = -Л.
+# Глаза камеры y = 65 + h, не ниже 66,0 (трава и лес сняты /fill в шапке); строки GROUND - ещё ниже; y ног = глаза - 1,62.
+wait 5
+close
+cmd gamemode creative
+team AUTO
+wait 3
+close
+cmd gamemode creative
+# Режиссёр без гравитации: ключ камеры ставится там, куда tp, а не там, куда он упал за 0,4 с. Нет атрибута - ключи на земле (глаза 66,6).
+cmd attribute @s forge:entity_gravity base set 0
+cmd pwpbot remove
+wait 1
+send scene new
+wait 1
+cmd pwpbot add 9 blue
+wait 0.5
+cmd pwpbot add 6 red
+wait 8
+# Неуязвимость ботов и техники выключена (падения и остовы настоящие).
+send env day clear false false
+wait 1
+cmd spreadplayers -590 238 0 1 false @s
+# Чанки на дальнем tp не успевают: ждать >= 9 с (SCOUT).
+wait 14
+# Чистка своих сущностей прошлых дублей (все мои сущности несут тег tr).
+cmd kill @e[tag=tr]
+wait 0.5
+cmd forceload add -620 205 -505 275
+# Лес и трава сняты на всём поле боя x -672..-525, z 214..282: к западу от x -600 хвойный лес (записью Д1), камера шла в кронах.
+cmd forceload add -672 214 -525 282
+wait 6
+cmd fill -672 65 214 -628 78 263 air replace #minecraft:leaves
+cmd fill -672 65 214 -628 78 263 air replace #minecraft:logs
+cmd fill -672 79 214 -628 92 263 air replace #minecraft:leaves
+cmd fill -672 79 214 -628 92 263 air replace #minecraft:logs
+cmd fill -672 65 214 -628 66 263 air replace minecraft:grass
+cmd fill -672 65 214 -628 66 263 air replace minecraft:tall_grass
+cmd fill -672 65 214 -628 66 263 air replace minecraft:fern
+cmd fill -672 65 214 -628 66 263 air replace minecraft:large_fern
+cmd fill -672 65 264 -628 78 282 air replace #minecraft:leaves
+cmd fill -672 65 264 -628 78 282 air replace #minecraft:logs
+cmd fill -672 79 264 -628 92 282 air replace #minecraft:leaves
+cmd fill -672 79 264 -628 92 282 air replace #minecraft:logs
+cmd fill -672 65 264 -628 66 282 air replace minecraft:grass
+cmd fill -672 65 264 -628 66 282 air replace minecraft:tall_grass
+cmd fill -672 65 264 -628 66 282 air replace minecraft:fern
+cmd fill -672 65 264 -628 66 282 air replace minecraft:large_fern
+cmd fill -627 65 214 -583 78 263 air replace #minecraft:leaves
+cmd fill -627 65 214 -583 78 263 air replace #minecraft:logs
+cmd fill -627 79 214 -583 92 263 air replace #minecraft:leaves
+cmd fill -627 79 214 -583 92 263 air replace #minecraft:logs
+cmd fill -627 65 214 -583 66 263 air replace minecraft:grass
+cmd fill -627 65 214 -583 66 263 air replace minecraft:tall_grass
+cmd fill -627 65 214 -583 66 263 air replace minecraft:fern
+cmd fill -627 65 214 -583 66 263 air replace minecraft:large_fern
+cmd fill -627 65 264 -583 78 282 air replace #minecraft:leaves
+cmd fill -627 65 264 -583 78 282 air replace #minecraft:logs
+cmd fill -627 79 264 -583 92 282 air replace #minecraft:leaves
+cmd fill -627 79 264 -583 92 282 air replace #minecraft:logs
+cmd fill -627 65 264 -583 66 282 air replace minecraft:grass
+cmd fill -627 65 264 -583 66 282 air replace minecraft:tall_grass
+cmd fill -627 65 264 -583 66 282 air replace minecraft:fern
+cmd fill -627 65 264 -583 66 282 air replace minecraft:large_fern
+cmd fill -582 65 214 -538 78 263 air replace #minecraft:leaves
+cmd fill -582 65 214 -538 78 263 air replace #minecraft:logs
+cmd fill -582 79 214 -538 92 263 air replace #minecraft:leaves
+cmd fill -582 79 214 -538 92 263 air replace #minecraft:logs
+cmd fill -582 65 214 -538 66 263 air replace minecraft:grass
+cmd fill -582 65 214 -538 66 263 air replace minecraft:tall_grass
+cmd fill -582 65 214 -538 66 263 air replace minecraft:fern
+cmd fill -582 65 214 -538 66 263 air replace minecraft:large_fern
+cmd fill -582 65 264 -538 78 282 air replace #minecraft:leaves
+cmd fill -582 65 264 -538 78 282 air replace #minecraft:logs
+cmd fill -582 79 264 -538 92 282 air replace #minecraft:leaves
+cmd fill -582 79 264 -538 92 282 air replace #minecraft:logs
+cmd fill -582 65 264 -538 66 282 air replace minecraft:grass
+cmd fill -582 65 264 -538 66 282 air replace minecraft:tall_grass
+cmd fill -582 65 264 -538 66 282 air replace minecraft:fern
+cmd fill -582 65 264 -538 66 282 air replace minecraft:large_fern
+cmd fill -537 65 214 -525 78 263 air replace #minecraft:leaves
+cmd fill -537 65 214 -525 78 263 air replace #minecraft:logs
+cmd fill -537 79 214 -525 92 263 air replace #minecraft:leaves
+cmd fill -537 79 214 -525 92 263 air replace #minecraft:logs
+cmd fill -537 65 214 -525 66 263 air replace minecraft:grass
+cmd fill -537 65 214 -525 66 263 air replace minecraft:tall_grass
+cmd fill -537 65 214 -525 66 263 air replace minecraft:fern
+cmd fill -537 65 214 -525 66 263 air replace minecraft:large_fern
+cmd fill -537 65 264 -525 78 282 air replace #minecraft:leaves
+cmd fill -537 65 264 -525 78 282 air replace #minecraft:logs
+cmd fill -537 79 264 -525 92 282 air replace #minecraft:leaves
+cmd fill -537 79 264 -525 92 282 air replace #minecraft:logs
+cmd fill -537 65 264 -525 66 282 air replace minecraft:grass
+cmd fill -537 65 264 -525 66 282 air replace minecraft:tall_grass
+cmd fill -537 65 264 -525 66 282 air replace minecraft:fern
+cmd fill -537 65 264 -525 66 282 air replace minecraft:large_fern
+# Остатки старых проверок (hub_block/rally из caps): зелёные голограммы ФОБа в поле.
+cmd fill -606 65 246 -592 74 254 air
+cmd fill -580 65 220 -566 74 228 air
+cmd fill -640 65 230 -628 74 246 air
+wait 2
+cmd summon superbwarfare:t_90a -529 66.5 257 {Tags:["tr","tank"],Rotation:[95f,0f]}
+cmd summon superbwarfare:lav_25 -575 66.5 244 {Tags:["tr","lav"],Rotation:[-90f,0f]}
+# Остов БМП (проверка 7: damage explosion оставляет остов; нет - TNT под днище): f 56, r -4.
+cmd summon superbwarfare:bmp_2 -534 66.5 234 {Tags:["tr","wreck"],Rotation:[104f,0f]}
+wait 3
+cmd tp BOT_01 -569.5 66 238.5 -90 0
+cmd tp BOT_02 -569.5 66 236.5 -90 0
+cmd tp BOT_03 -569.5 66 240.5 -90 0
+cmd tp BOT_04 -569.5 66 234.5 -90 0
+cmd tp BOT_05 -569.5 66 242.5 -90 0
+cmd tp BOT_06 -569.5 66 232.5 -90 0
+cmd tp BOT_07 -569.5 66 244.5 -90 0
+cmd tp BOT_08 -569.5 66 230.5 -90 0
+cmd tp BOT_09 -569.5 66 246.5 -90 0
+cmd tp BOT_12 -525.5 66 258.5 90 0
+cmd tp BOT_13 -523.5 66 261.5 90 0
+cmd tp BOT_14 -526.5 66 262.5 90 0
+cmd tp BOT_15 -523.5 66 255.5 90 0
+send kit BOT:BOT_01 Officer
+send kit BOT:BOT_02 Medic
+send kit BOT:BOT_03 LMG
+send kit BOT:BOT_04 Rifleman
+send kit BOT:BOT_05 Assault
+send kit BOT:BOT_06 Grenadier
+send kit BOT:BOT_07 LAT
+send kit BOT:BOT_08 Rifleman
+send kit BOT:BOT_09 Marksman
+send kit BOT:BOT_10 Rifleman
+send kit BOT:BOT_11 Assault
+send kit BOT:BOT_12 LMG
+send kit BOT:BOT_13 LAT
+send kit BOT:BOT_14 Rifleman
+send kit BOT:BOT_15 Grenadier
+cmd damage @e[tag=wreck,limit=1] 2000 minecraft:explosion
+wait 2
+cmd execute at @e[tag=tank,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=tank,limit=1]
+wait 1
+send crew BOT:BOT_10 driver
+wait 0.6
+cmd execute at @e[tag=tank,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=tank,limit=1]
+wait 1
+send crew BOT:BOT_11 gunner
+wait 0.6
+send route clear 25 9
+wait 0.5
+cmd tp @s -530 66 257
+wait 0.5
+send route add 25 9
+wait 0.5
+cmd tp @s -540 66 256
+wait 0.5
+send route add 25 9
+wait 0.5
+cmd tp @s -550 66 254
+wait 0.5
+send route add 25 9
+wait 0.5
+send route speed 15 9
+wait 0.5
+send route line 15 9
+wait 1.5
+# Начальная наводка башни: P0 (-520, 275) - юго-восток, чтобы потом башня видимо доворачивалась на LAV. aim = молчит.
+cmd tp @s -548 66 258 facing -520 65 275
+wait 0.5
+send gunner aim
+wait 0.5
+send infantry stay enemy
+wait 0.5
+send take remember
+wait 1
+# ============================================================
+# PASS K11: танк проходит над камерой на земле (PATH, глаза 0,5 над землёй, трава снята)
+cmd say PASS K11
+camera clear
+# P1: f 52, r 18, h 0.5, Л180, -10  ->  x -538, z 256, глаза y 65.5 GROUND
+cmd tp @s -538 63.88 256 90 -10
+wait 0.4
+camera key
+# P2: f 49, r 18, h 0.6, Л200, -5  ->  x -541, z 256, глаза y 65.6 GROUND
+cmd tp @s -541 63.98 256 70 -5
+wait 0.4
+camera key
+# P3: f 46, r 18, h 0.8, Л235, +0  ->  x -544, z 256, глаза y 65.8 GROUND
+cmd tp @s -544 64.18 256 35 0
+wait 0.4
+camera key
+# хвост пути (+1,5 с хода после последней точки)
+cmd tp @s -550 64.18 256 35 0
+wait 0.4
+camera key
+camera mode path
+camera speed 4
+camera ramp 1
+# Камера стоит с T-1; танк проходит над ней около T+3 (пик 25,0: днище закрывает кадр на 0,0-0,3 с клипа). Если танк прошёл мимо - сдвинуть P1 на маршрут.
+camera start
+wait 1
+# PEAK 25.0: днище танка накрывает объектив (замерить T, когда прошёл)
+action
+wait 8
+reset
+wait 3
+# ============================================================
+# PASS K12: ствол поворачивается в объектив, выстрел (PATH наезд на срез)
+cmd say PASS K12
+# Геометрия: танк (-550,254) -> LAV (-575,244): u = (-0,929; -0,372); дульный срез ~ танк + 5u = (-554,6; 252,1); P1 = срез + 8u + 1,5 вправо; P2 = срез + 4u.
+camera clear
+# P1: x -563.1, z 251.9, глаза y 67.5, yaw -68.2, pitch +0
+cmd tp @s -563.1 65.88 251.9 -68.2 0
+wait 0.4
+camera key
+# P2: x -560.8, z 251.3, глаза y 67.4, yaw -68.2, pitch -1
+cmd tp @s -560.8 65.78 251.3 -68.2 -1
+wait 0.4
+camera key
+# P3: x -557.4, z 251, глаза y 67.4, yaw -68.2, pitch -2
+cmd tp @s -557.4 65.78 251 -68.2 -2
+wait 0.4
+camera key
+# хвост пути (+1,5 с хода после последней точки)
+cmd tp @s -552.92 65.78 250.6 -68.2 -2
+wait 0.4
+camera key
+camera mode path
+camera speed 3
+camera ramp 1
+# Камера стартует позже «Мотор!»: цель сброшена (взгляд в небо), режим follow без цели не стартует.
+look 0 -90
+camera target
+look -68.2 0
+camera mode follow
+action
+# Танк встаёт ~T+7. В T+4,5 довернуть башню на LAV (камера ещё не идёт - Режиссёр свободен), камера с T+5,1.
+wait 4.5
+cmd tp @s -560 66 248 facing -575 65 244
+wait 0.5
+send gunner aim
+wait 0.1
+camera mode path
+camera start
+wait 3
+# PEAK 30.0: выстрел танка = конец клипа K12 и начало K13 (вспышка)
+send gunner fire
+wait 5.5
+reset
+wait 3
+# K13/K14: танк ставится на конец маршрута (f 40, r 16), носом на LAV, запоминается.
+cmd tp @e[tag=tank,limit=1] -550 66.5 254 112 0
+wait 2.5
+send take remember
+wait 1
+cmd tp @s -566 66 248 facing -575 65 244
+wait 0.5
+send gunner aim
+wait 4
+# ============================================================
+# PASS K13: выстрел танка и попадание в LAV одним кадром: пролёт сзади-сбоку от танка вдоль ствола (SHELL не ловил снаряд)
+cmd say PASS K13
+# Танк (-550,254), ствол на LAV (-575,244): u = (-0,929; -0,372), справа от u = (0,372; -0,929). Камера на 5 блоков правее оси и идёт от 8 блоков позади танка вперёд.
+camera clear
+# P1: x -540.7, z 252.3, глаза y 68, yaw 99, pitch +2
+cmd tp @s -540.7 66.38 252.3 99 2
+wait 0.4
+camera key
+# P2: x -545.4, z 250.5, глаза y 68, yaw 95.4, pitch +2
+cmd tp @s -545.4 66.38 250.5 95.4 2
+wait 0.4
+camera key
+# P3: x -550, z 248.6, глаза y 68, yaw 89.2, pitch +2
+cmd tp @s -550 66.38 248.6 89.2 2
+wait 0.4
+camera key
+# P4: x -555.6, z 246.4, глаза y 68, yaw 72, pitch +2
+cmd tp @s -555.6 66.38 246.4 72 2
+wait 0.4
+camera key
+# хвост пути (+1,5 с хода после последней точки)
+cmd tp @s -562.58 66.38 243.66 72 2
+wait 0.4
+camera key
+camera mode path
+camera speed 5
+camera ramp 1
+camera start
+wait 1.2
+action
+wait 0.8
+# PEAK 30.0: выстрел танка (вспышка у ствола), попадание в LAV 31,25
+send gunner fire
+# Попадание: TNT под LAV и урон.
+wait 1.0
+cmd execute at @e[tag=lav,limit=1] run summon minecraft:tnt ~0 ~ ~0 {Fuse:2}
+cmd execute at @e[tag=lav,limit=1] run summon minecraft:tnt ~1 ~ ~1 {Fuse:2}
+cmd damage @e[tag=lav,limit=1] 2000 minecraft:explosion
+wait 5.5
+reset
+wait 3
+# LAV пересоздаётся для K14 (после K13 он остов).
+cmd kill @e[tag=lav]
+wait 0.5
+cmd summon superbwarfare:lav_25 -575 66.5 244 {Tags:["tr","lav"],Rotation:[-90f,0f]}
+wait 3
+# ============================================================
+# PASS K14: LAV горит, отряд отходит (PATH отъезд с подъёмом)
+cmd say PASS K14
+camera clear
+# P1: f 20, r 11, h 2, Л100, +0  ->  x -570, z 249, глаза y 67
+cmd tp @s -570 65.38 249 170 0
+wait 0.4
+camera key
+# P2: f 15, r 14, h 4, Л85, +5  ->  x -575, z 252, глаза y 69
+cmd tp @s -575 67.38 252 -175 5
+wait 0.4
+camera key
+# P3: f 9, r 14, h 7, Л70, +12  ->  x -581, z 252, глаза y 72
+cmd tp @s -581 70.38 252 -160 12
+wait 0.4
+camera key
+# хвост пути (+1,5 с хода после последней точки)
+cmd tp @s -591.5 70.38 252 -160 12
+wait 0.4
+camera key
+camera mode path
+camera speed 7
+camera ramp 1
+# Камера стартует позже «Мотор!»: цель сброшена (взгляд в небо), режим follow без цели не стартует.
+look 0 -90
+camera target
+look 170 0
+camera mode follow
+action
+wait 1.2
+camera mode path
+camera start
+wait 0.8
+# PEAK 31.25: взрыв LAV (второй кадрик клипа)
+cmd execute at @e[tag=lav,limit=1] run summon minecraft:tnt ~0 ~ ~0 {Fuse:2}
+cmd execute at @e[tag=lav,limit=1] run summon minecraft:tnt ~1 ~ ~-1 {Fuse:2}
+cmd execute at @e[tag=lav,limit=1] run summon minecraft:tnt ~-1 ~ ~1 {Fuse:2}
+cmd damage @e[tag=lav,limit=1] 2000 minecraft:explosion
+# NEW
+cmd pwpbot down BOT_04
+# NEW
+cmd pwpbot down BOT_05
+# FALLBACK без down: cmd damage BOT_04 100 minecraft:generic, cmd damage BOT_05 100 minecraft:generic
+wait 1.2
+# NEW
+cmd pwpbot drag blue
+wait 3
+camera stop
+reset
+wait 2
+cmd forceload remove all
+wait 2
+quit

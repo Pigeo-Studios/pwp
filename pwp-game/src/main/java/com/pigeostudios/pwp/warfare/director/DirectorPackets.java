@@ -165,7 +165,10 @@ public final class DirectorPackets {
     /**
      * Маршрут и колонна: {@code add/undo/clear} — точки (где стоит режиссёр), {@code column} — машины с ботами за
      * рулём в колонну, {@code line} — и выстроить их, {@code speed} — скорость (км/ч) и интервал, {@code invert} —
-     * руль наоборот.
+     * руль наоборот. Маршрут дрона ({@link DirectorDrone}): {@code dkey/dundo/dclear} — точки (где глаза режиссёра),
+     * {@code dpick} — дрон под прицелом, {@code dfly} — лететь со скоростью {@code speedKmh}, {@code dstop}.
+     * Постройки без лопаты ({@link DirectorFob}): {@code fob/fobb/fobr} — ФОБ под прицелом, {@code rally/rallyb/rallyr} —
+     * ралли, {@code finish} — достроить постройку под прицелом.
      */
     public record Route(String action, int speedKmh, int gap) implements Net.C2S {
         public static void encode(Route m, FriendlyByteBuf b) {
@@ -181,7 +184,10 @@ public final class DirectorPackets {
         @Override
         public String validate() {
             return Validate.first(
-                    Validate.oneOf("action", action, "add", "undo", "clear", "column", "line", "speed", "invert"),
+                    Validate.oneOf(
+                            "action", action, "add", "undo", "clear", "column", "line", "speed", "invert", "dkey",
+                            "dundo", "dclear", "dpick", "dfly", "dstop", "fob", "fobb", "fobr", "rally", "rallyb",
+                            "rallyr", "finish"),
                     Validate.range("speed", speedKmh, 3, 120),
                     Validate.range("gap", gap, 4, 60));
         }
@@ -200,12 +206,22 @@ public final class DirectorPackets {
                     DirectorDrive.reset();
                     yield null;
                 }
+                case "dkey" -> DirectorDrone.key(s);
+                case "dundo" -> DirectorDrone.undo();
+                case "dclear" -> DirectorDrone.clear();
+                case "dpick" -> DirectorDrone.pick(s);
+                case "dfly" -> DirectorDrone.fly(s, speedKmh);
+                case "dstop" -> DirectorDrone.stop(s);
+                case "fob", "fobb", "fobr", "rally", "rallyb", "rallyr", "finish" -> DirectorFob.run(s, action);
                 default -> DirectorService.route(s, action);
             });
         }
     }
 
-    /** Наводчики: {@code off}, {@code point} — по точке под прицелом, {@code enemy} — по ближайшему врагу. */
+    /**
+     * Наводчики: {@code off}, {@code point} — по точке под прицелом (огонь на «Мотор!»), {@code aim} — навести и
+     * молчать, {@code enemy} — по ближайшему врагу; {@code fire} — один выстрел сейчас (действие, режим не меняет).
+     */
     public record Gunner(String mode) implements Net.C2S {
         public static void encode(Gunner m, FriendlyByteBuf b) {
             b.writeUtf(m.mode, 8);
@@ -218,7 +234,13 @@ public final class DirectorPackets {
         @Override
         public String validate() {
             return Validate.oneOf(
-                    "mode", mode, DirectorScene.GUNNER_OFF, DirectorScene.GUNNER_POINT, DirectorScene.GUNNER_ENEMY);
+                    "mode",
+                    mode,
+                    DirectorScene.GUNNER_OFF,
+                    DirectorScene.GUNNER_POINT,
+                    DirectorScene.GUNNER_ENEMY,
+                    DirectorScene.GUNNER_AIM,
+                    DirectorService.GUNNER_FIRE);
         }
 
         @Override

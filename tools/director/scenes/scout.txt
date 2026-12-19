@@ -1,0 +1,161 @@
+# Разведка takmachka: по два снимка на место с высоты 70 над землёй (земля везде y 65): сверху 55° и ниже 25°.
+# Камера «Режиссёра» (camera start) переводит игрока в наблюдение с «свободной камерой», кадры шли в небо; здесь только
+# творческий игрок: падает на землю, чанки грузятся ~9 с, потом tp на +70 и снимки сразу, пока не упал (≈3 с падения). shoot.ps1 -Scene scout (без -Record).
+wait 5
+close
+cmd gamemode creative
+team AUTO
+wait 3
+close
+cmd gamemode creative
+cmd pwpbot remove
+wait 1
+send scene new
+wait 1
+send env day clear true true
+wait 2
+# village_edge (-545, 238)
+cmd tp @s -545 135 238 -90 55
+wait 9
+cmd tp @s ~ ~70 ~ -90 55
+wait 0.3
+shot scout_village_edge_a
+look -90 25
+wait 0.3
+shot scout_village_edge_b
+# road_x676 (-676, 150)
+cmd tp @s -676 135 150 0 55
+wait 9
+cmd tp @s ~ ~70 ~ 0 55
+wait 0.3
+shot scout_road_x676_a
+look 0 25
+wait 0.3
+shot scout_road_x676_b
+# nw_town (-278, 186)
+cmd tp @s -278 135 186 0 55
+wait 9
+cmd tp @s ~ ~70 ~ 0 55
+wait 0.3
+shot scout_nw_town_a
+look 0 25
+wait 0.3
+shot scout_nw_town_b
+# se_town (-166, 389)
+cmd tp @s -166 135 389 0 55
+wait 9
+cmd tp @s ~ ~70 ~ 0 55
+wait 0.3
+shot scout_se_town_a
+look 0 25
+wait 0.3
+shot scout_se_town_b
+# se_bridge (140, 797)
+cmd tp @s 140 135 797 0 55
+wait 9
+cmd tp @s ~ ~70 ~ 0 55
+wait 0.3
+shot scout_se_bridge_a
+look 0 25
+wait 0.3
+shot scout_se_bridge_b
+# south_town (404, 46)
+cmd tp @s 404 135 46 0 55
+wait 9
+cmd tp @s ~ ~70 ~ 0 55
+wait 0.3
+shot scout_south_town_a
+look 0 25
+wait 0.3
+shot scout_south_town_b
+# malaya (515, 261)
+cmd tp @s 515 135 261 0 55
+wait 9
+cmd tp @s ~ ~70 ~ 0 55
+wait 0.3
+shot scout_malaya_a
+look 0 25
+wait 0.3
+shot scout_malaya_b
+# central (333, -244)
+cmd tp @s 333 135 -244 0 55
+wait 9
+cmd tp @s ~ ~70 ~ 0 55
+wait 0.3
+shot scout_central_a
+look 0 25
+wait 0.3
+shot scout_central_b
+# north_town (419, -474)
+cmd tp @s 419 135 -474 0 55
+wait 9
+cmd tp @s ~ ~70 ~ 0 55
+wait 0.3
+shot scout_north_town_a
+look 0 25
+wait 0.3
+shot scout_north_town_b
+# bolshaya (626, -786)
+cmd tp @s 626 135 -786 0 55
+wait 9
+cmd tp @s ~ ~70 ~ 0 55
+wait 0.3
+shot scout_bolshaya_a
+look 0 25
+wait 0.3
+shot scout_bolshaya_b
+# north_village (328, -904)
+cmd tp @s 328 135 -904 0 55
+wait 9
+cmd tp @s ~ ~70 ~ 0 55
+wait 0.3
+shot scout_north_village_a
+look 0 25
+wait 0.3
+shot scout_north_village_b
+# blue_main (-1131, -812)
+cmd tp @s -1131 135 -812 0 55
+wait 9
+cmd tp @s ~ ~70 ~ 0 55
+wait 0.3
+shot scout_blue_main_a
+look 0 25
+wait 0.3
+shot scout_blue_main_b
+# red_main (1108, 831)
+cmd tp @s 1108 135 831 180 55
+wait 9
+cmd tp @s ~ ~70 ~ 180 55
+wait 0.3
+shot scout_red_main_a
+look 180 25
+wait 0.3
+shot scout_red_main_b
+# grid_0_0 (0, 0)
+cmd tp @s 0 135 0 0 55
+wait 9
+cmd tp @s ~ ~70 ~ 0 55
+wait 0.3
+shot scout_grid_0_0_a
+look 0 25
+wait 0.3
+shot scout_grid_0_0_b
+# grid_w (-600, -400)
+cmd tp @s -600 135 -400 0 55
+wait 9
+cmd tp @s ~ ~70 ~ 0 55
+wait 0.3
+shot scout_grid_w_a
+look 0 25
+wait 0.3
+shot scout_grid_w_b
+# grid_e (700, 0)
+cmd tp @s 700 135 0 0 55
+wait 9
+cmd tp @s ~ ~70 ~ 0 55
+wait 0.3
+shot scout_grid_e_a
+look 0 25
+wait 0.3
+shot scout_grid_e_b
+quit

@@ -81,6 +81,8 @@ public final class DirectorClient {
     static void listen() {
         if (listening) return;
         listening = true;
+        // съёмка: свои частицы основателя (розовые споры и пыль у тела) в кадр не лезут
+        com.pwp.cosmetics.client.founder.FounderFxClient.quiet = () -> DirectorCamera.running() || state.has("scene");
         ClientDataResponses.listen((type, json) -> {
             if (DirectorPackets.DATA_TYPE.equals(type)) {
                 try {

@@ -1,0 +1,247 @@
+# Д9. Артналёт и миномёт (К24, К25, К26, К27, К28). ФОБ в поле, миномёт у рации, расчёт из двух бойцов.
+# Проходы: K24 (пристрелка, камера за спинами) -> K25 (миномёт, выстрел) -> K26 (SHELL за миной) -> K27 (главный взрыв) -> K28 (отряд входит в деревню, ORBIT).
+# Точка удара VC = (-520, 238) - центр деревни (f 70). Первые здания стоят с x -530: проверить на записи, куда реально бьёт (мина попала в стену/крышу - сдвинуть VC на улицу).
+# Артналёт командира: реальный cmd pwpwarfare strike artillery (около 12 с задержка, дым и пыль) + TNT в тех же точках для яркой вспышки (проверка 13).
+# Миномёт: superbwarfare:mortar у рации ФОБа, BOT_08 наводчик, BOT_09 рядом (нужен пеший бот не дальше 6 блоков). FLIGHT=9.0 с полёта мины - замерить.
+# ФОБ: блок hub_block ставится, но строится после удара лопатой; NEW: send fob build - построить командой (строка ниже).
+# NEW: pwpbot down <имя> - нок для K28; пока нет - FALLBACK cmd damage.
+# Запуск: shoot.ps1 -Scene <имя файла без .txt> -Record. Формат строк - шапка DirectorAutoTest.java.
+# Расчёт координат: ПОЛЕ x = -590 + f, z = 238 + r (вправо = юг +z), yaw = -90 - Л; ДОР x = -676 - r, z = 20 + f, yaw = -Л.
+# Глаза камеры y = 65 + h, не ниже 66,0 (трава и лес сняты /fill в шапке); строки GROUND - ещё ниже; y ног = глаза - 1,62.
+wait 5
+close
+cmd gamemode creative
+team AUTO
+wait 3
+close
+cmd gamemode creative
+# Режиссёр без гравитации: ключ камеры ставится там, куда tp, а не там, куда он упал за 0,4 с. Нет атрибута - ключи на земле (глаза 66,6).
+cmd attribute @s forge:entity_gravity base set 0
+cmd pwpbot remove
+wait 1
+send scene new
+wait 1
+cmd pwpbot add 9 blue
+wait 0.5
+cmd pwpbot add 4 red
+wait 8
+# Неуязвимость ботов и техники выключена (падения и остовы настоящие).
+send env day clear false false
+cmd time set 9500
+wait 1
+cmd spreadplayers -590 238 0 1 false @s
+# Чанки на дальнем tp не успевают: ждать >= 9 с (SCOUT).
+wait 14
+# Чистка своих сущностей прошлых дублей (все мои сущности несут тег tr).
+cmd kill @e[tag=tr]
+wait 0.5
+cmd forceload add -640 205 -505 275
+# Лес и трава сняты на всём поле боя x -672..-525, z 214..282: к западу от x -600 хвойный лес (записью Д1), камера шла в кронах.
+cmd forceload add -672 214 -525 282
+wait 6
+cmd fill -672 65 214 -628 78 263 air replace #minecraft:leaves
+cmd fill -672 65 214 -628 78 263 air replace #minecraft:logs
+cmd fill -672 79 214 -628 92 263 air replace #minecraft:leaves
+cmd fill -672 79 214 -628 92 263 air replace #minecraft:logs
+cmd fill -672 65 214 -628 66 263 air replace minecraft:tall_grass
+cmd fill -672 65 214 -628 66 263 air replace minecraft:large_fern
+cmd fill -672 65 264 -628 78 282 air replace #minecraft:leaves
+cmd fill -672 65 264 -628 78 282 air replace #minecraft:logs
+cmd fill -672 79 264 -628 92 282 air replace #minecraft:leaves
+cmd fill -672 79 264 -628 92 282 air replace #minecraft:logs
+cmd fill -672 65 264 -628 66 282 air replace minecraft:tall_grass
+cmd fill -672 65 264 -628 66 282 air replace minecraft:large_fern
+cmd fill -627 65 214 -583 78 263 air replace #minecraft:leaves
+cmd fill -627 65 214 -583 78 263 air replace #minecraft:logs
+cmd fill -627 79 214 -583 92 263 air replace #minecraft:leaves
+cmd fill -627 79 214 -583 92 263 air replace #minecraft:logs
+cmd fill -627 65 214 -583 66 263 air replace minecraft:tall_grass
+cmd fill -627 65 214 -583 66 263 air replace minecraft:large_fern
+cmd fill -627 65 264 -583 78 282 air replace #minecraft:leaves
+cmd fill -627 65 264 -583 78 282 air replace #minecraft:logs
+cmd fill -627 79 264 -583 92 282 air replace #minecraft:leaves
+cmd fill -627 79 264 -583 92 282 air replace #minecraft:logs
+cmd fill -627 65 264 -583 66 282 air replace minecraft:tall_grass
+cmd fill -627 65 264 -583 66 282 air replace minecraft:large_fern
+cmd fill -582 65 214 -538 78 263 air replace #minecraft:leaves
+cmd fill -582 65 214 -538 78 263 air replace #minecraft:logs
+cmd fill -582 79 214 -538 92 263 air replace #minecraft:leaves
+cmd fill -582 79 214 -538 92 263 air replace #minecraft:logs
+cmd fill -582 65 214 -538 66 263 air replace minecraft:tall_grass
+cmd fill -582 65 214 -538 66 263 air replace minecraft:large_fern
+cmd fill -582 65 264 -538 78 282 air replace #minecraft:leaves
+cmd fill -582 65 264 -538 78 282 air replace #minecraft:logs
+cmd fill -582 79 264 -538 92 282 air replace #minecraft:leaves
+cmd fill -582 79 264 -538 92 282 air replace #minecraft:logs
+cmd fill -582 65 264 -538 66 282 air replace minecraft:tall_grass
+cmd fill -582 65 264 -538 66 282 air replace minecraft:large_fern
+cmd fill -537 65 214 -525 78 263 air replace #minecraft:leaves
+cmd fill -537 65 214 -525 78 263 air replace #minecraft:logs
+cmd fill -537 79 214 -525 92 263 air replace #minecraft:leaves
+cmd fill -537 79 214 -525 92 263 air replace #minecraft:logs
+cmd fill -537 65 214 -525 66 263 air replace minecraft:tall_grass
+cmd fill -537 65 214 -525 66 263 air replace minecraft:large_fern
+cmd fill -537 65 264 -525 78 282 air replace #minecraft:leaves
+cmd fill -537 65 264 -525 78 282 air replace #minecraft:logs
+cmd fill -537 79 264 -525 92 282 air replace #minecraft:leaves
+cmd fill -537 79 264 -525 92 282 air replace #minecraft:logs
+cmd fill -537 65 264 -525 66 282 air replace minecraft:tall_grass
+cmd fill -537 65 264 -525 66 282 air replace minecraft:large_fern
+# Остатки старых проверок (hub_block/rally из caps): зелёные голограммы ФОБа в поле.
+cmd fill -606 65 246 -592 74 254 air
+cmd fill -580 65 220 -566 74 228 air
+cmd fill -640 65 230 -628 74 246 air
+wait 2
+# ФОБ: рация (hub_block) в f -40, r 0 и ящики-бочки рядом; миномёт f -36, r 4, носом на восток.
+cmd execute positioned -630 0 238 positioned over world_surface run setblock ~ ~ ~ pwpwarfare:hub_block
+# NEW
+send fob build
+wait 3
+cmd execute positioned -631 0 235 positioned over world_surface run setblock ~ ~ ~ minecraft:barrel
+cmd execute positioned -632 0 236 positioned over world_surface run setblock ~ ~ ~ minecraft:barrel
+cmd execute positioned -631 0 241 positioned over world_surface run setblock ~ ~ ~ minecraft:barrel
+# v3: флаги сторон (красный — деревня, синий — тыл синих)
+cmd execute positioned -522 0 242 positioned over motion_blocking_no_leaves positioned ~1 ~ ~ run fill ~ ~8 ~1 ~ ~11 ~6 minecraft:red_wool
+cmd execute positioned -522 0 242 positioned over motion_blocking_no_leaves positioned ~1 ~ ~ run fill ~ ~ ~ ~ ~12 ~ minecraft:oak_fence
+cmd execute positioned -509 0 232 positioned over motion_blocking_no_leaves positioned ~1 ~ ~ run fill ~ ~8 ~1 ~ ~11 ~6 minecraft:red_wool
+cmd execute positioned -509 0 232 positioned over motion_blocking_no_leaves positioned ~1 ~ ~ run fill ~ ~ ~ ~ ~12 ~ minecraft:oak_fence
+cmd execute positioned -619 0 230 positioned over motion_blocking_no_leaves positioned ~1 ~ ~ run fill ~ ~8 ~1 ~ ~11 ~6 minecraft:blue_wool
+cmd execute positioned -619 0 230 positioned over motion_blocking_no_leaves positioned ~1 ~ ~ run fill ~ ~ ~ ~ ~12 ~ minecraft:oak_fence
+wait 1
+cmd summon superbwarfare:mortar -626 66.5 242 {Tags:["tr","mortar"],Rotation:[-90f,0f]}
+# Остовы с дымом: танк f 45, r 16; БМП f 56, r -4; LAV f 15, r 6.
+cmd summon superbwarfare:t_90a -545 66.5 254 {Tags:["tr","wreck"],Rotation:[90f,0f]}
+cmd summon superbwarfare:bmp_2 -534 66.5 234 {Tags:["tr","wreck"],Rotation:[104f,0f]}
+cmd summon superbwarfare:lav_25 -575 66.5 244 {Tags:["tr","wreck"],Rotation:[-90f,0f]}
+wait 3
+# Отряд лежит (стоит) на f 0..10: BOT_01-07; красные BOT_10-13 в центре деревни.
+cmd tp BOT_01 -588.5 66 232.5 -90 0
+cmd tp BOT_02 -587.0 66 234.5 -90 0
+cmd tp BOT_03 -585.5 66 236.5 -90 0
+cmd tp BOT_04 -584.0 66 238.5 -90 0
+cmd tp BOT_05 -582.5 66 240.5 -90 0
+cmd tp BOT_06 -581.0 66 242.5 -90 0
+cmd tp BOT_07 -581.5 66 244.5 -90 0
+cmd tp BOT_10 -525.5 66 234.5 90 0
+cmd tp BOT_11 -515.5 66 232.5 90 0
+cmd tp BOT_12 -522.5 66 243.5 90 0
+cmd tp BOT_13 -513.5 66 242.5 90 0
+wait 0.5
+send kit BOT:BOT_01 Officer
+send kit BOT:BOT_02 Medic
+send kit BOT:BOT_03 LMG
+send kit BOT:BOT_04 Rifleman
+send kit BOT:BOT_05 Assault
+send kit BOT:BOT_06 Grenadier
+send kit BOT:BOT_07 LAT
+send kit BOT:BOT_08 Rifleman
+send kit BOT:BOT_09 Marksman
+send kit BOT:BOT_10 Rifleman
+send kit BOT:BOT_11 Assault
+send kit BOT:BOT_12 LMG
+send kit BOT:BOT_13 LAT
+cmd damage @e[tag=wreck] 2000 minecraft:explosion
+wait 2
+cmd execute at @e[tag=mortar,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=mortar,limit=1]
+wait 1
+send crew BOT:BOT_08 gunner
+wait 0.6
+# Второй номер рядом с плитой (расчёт из двух).
+cmd tp BOT_09 -626.5 66 245.5 -90 0
+wait 0.5
+# Наводка миномёта на VC (-520, 238): взгляд с возвышения по пологой дуге; aim = молчит до send gunner fire.
+cmd tp @s -590 66 238 facing -520 65 238
+wait 0.5
+send gunner aim
+wait 0.5
+send infantry stay enemy
+wait 0.5
+send take remember
+wait 1
+# ============================================================
+# PASS K26: полёт над полем на деревню вслед за миной (PATH, SHELL не цеплялся)
+cmd say PASS K26
+camera clear
+# P1: f -42, r 8, h 4, Л0, +8  ->  x -632, z 246, глаза y 69
+cmd tp @s -632 67.38 246 -90 8
+wait 0.4
+camera key
+# P2: f -20, r 9, h 9, Л0, +14  ->  x -610, z 247, глаза y 74
+cmd tp @s -610 72.38 247 -90 14
+wait 0.4
+camera key
+# P3: f 10, r 10, h 15, Л0, +18  ->  x -580, z 248, глаза y 80
+cmd tp @s -580 78.38 248 -90 18
+wait 0.4
+camera key
+# P4: f 38, r 10, h 20, Л0, +22  ->  x -552, z 248, глаза y 85
+cmd tp @s -552 83.38 248 -90 22
+wait 0.4
+camera key
+# хвост пути (+1,5 с хода после последней точки)
+cmd tp @s -535.5 83.38 248 -90 22
+wait 0.4
+camera key
+camera mode path
+camera speed 11
+camera ramp 1
+camera start
+wait 0.8
+# PEAK 51.25: выстрел миномёта; пристрелочный разрыв (TNT) и попадание 52,5
+send gunner fire
+wait 7.75
+cmd summon minecraft:tnt -516 66 235 {Fuse:2}
+wait 1.25
+cmd summon minecraft:tnt -520 66 238 {Fuse:2}
+wait 4.5
+reset
+wait 4
+# ============================================================
+# PASS K28: отряд входит в деревню, камера бежит рядом и поднимается (PATH справа от строя, 3 блока и дальше)
+cmd say PASS K28
+cmd tp @s -560 66 238 facing -520 65 238
+wait 0.5
+send infantry here off
+wait 0.5
+# NEW
+cmd pwpbot down BOT_03
+# Если деревня - точка захвата: cmd pwpwarfare pointcapture blue <имя точки> (имя уточнить по карте).
+camera clear
+# P1: f -6, r 11, h 2.5, Л35, +0  ->  x -596, z 249, глаза y 67.5
+cmd tp @s -596 65.88 249 -125 0
+wait 0.4
+camera key
+# P2: f 12, r 11, h 3, Л40, +0  ->  x -578, z 249, глаза y 68
+cmd tp @s -578 66.38 249 -130 0
+wait 0.4
+camera key
+# P3: f 30, r 12, h 4, Л45, +2  ->  x -560, z 250, глаза y 69
+cmd tp @s -560 67.38 250 -135 2
+wait 0.4
+camera key
+# P4: f 48, r 12, h 6.5, Л55, +6  ->  x -542, z 250, глаза y 71.5
+cmd tp @s -542 69.88 250 -145 6
+wait 0.4
+camera key
+# хвост пути (+1,5 с хода после последней точки)
+cmd tp @s -530 69.88 250 -145 6
+wait 0.4
+camera key
+camera mode path
+camera speed 8
+camera ramp 1
+camera start
+wait 1
+action
+wait 2
+# NEW
+cmd pwpbot up BOT_03
+wait 4
+cmd fill -523 60 240 -519 115 252 minecraft:blue_wool replace minecraft:red_wool
+wait 4
+camera stop
+reset
+wait 2
+cmd forceload remove all
+wait 2
+quit

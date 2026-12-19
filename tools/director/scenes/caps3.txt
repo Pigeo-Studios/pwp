@@ -1,0 +1,143 @@
+# Проверка возможностей v3: миномёт/гаубицы в поле, ФОБ, дольше ждём CAS и артналёт, нок в бою. Кадры caps3_<тест>_<n>.
+wait 5
+close
+cmd gamemode creative
+team AUTO
+wait 3
+close
+cmd gamemode creative
+cmd pwpbot remove
+wait 1
+send scene new
+wait 1
+cmd pwpbot add 10 blue
+wait 0.5
+cmd pwpbot add 6 red
+wait 8
+send env day clear true true
+wait 1
+send kit ALL $me
+wait 2
+close
+cmd spreadplayers -590 238 0 1 false @s
+wait 14
+cmd tp @s -590 ~ 238 -90 6
+wait 2
+cmd execute positioned -576 0 232 positioned over world_surface run summon superbwarfare:mortar ~ ~ ~ {Tags:["art"]}
+cmd execute positioned -576 0 244 positioned over world_surface run summon superbwarfare:plz_05 ~ ~ ~ {Tags:["art"]}
+cmd execute positioned -570 0 238 positioned over world_surface run summon superbwarfare:fh_77bw ~ ~ ~ {Tags:["art"]}
+cmd execute positioned -582 0 226 positioned over world_surface run summon superbwarfare:mle_1934 ~ ~ ~ {Tags:["art"]}
+cmd execute positioned -582 0 250 positioned over world_surface run summon superbwarfare:type_63 ~ ~ ~ {Tags:["art"]}
+wait 4
+shot caps3_art_wide
+cmd tp @s -584 ~ 238 -90 8
+wait 1.5
+shot caps3_art_close
+cmd execute positioned -580 0 232 positioned over world_surface run tp @s ~ ~ ~ -60 12
+wait 1.5
+shot caps3_mortar
+cmd execute positioned -580 0 246 positioned over world_surface run tp @s ~ ~ ~ -120 12
+wait 1.5
+shot caps3_plz
+cmd tp @s -590 ~ 238 -90 6
+cmd kill @e[tag=art]
+wait 1
+# ФОБ в поле
+cmd execute positioned -576 0 224 positioned over world_surface run setblock ~ ~ ~ pwpwarfare:hub_block
+cmd execute positioned -572 0 224 positioned over world_surface run setblock ~ ~ ~ pwpwarfare:blue_rally
+cmd execute positioned -586 0 226 positioned over world_surface run tp @s ~ ~ ~ -75 14
+wait 3
+shot caps3_fob_a
+cmd execute positioned -580 0 228 positioned over world_surface run tp @s ~ ~ ~ -60 20
+wait 2
+shot caps3_fob_b
+cmd tp @s -590 ~ 238 -90 6
+# CAS: ждём 15 с задержки удара, смотрим на цель и вверх
+cmd pwpwarfare strike cas -537 238
+wait 14
+shot caps3_cas_0
+wait 1
+shot caps3_cas_1
+wait 1
+shot caps3_cas_2
+wait 1
+shot caps3_cas_3
+wait 1
+shot caps3_cas_4
+wait 1
+shot caps3_cas_5
+wait 1
+shot caps3_cas_6
+wait 1
+shot caps3_cas_7
+wait 1
+shot caps3_cas_8
+wait 1
+shot caps3_cas_9
+wait 1
+shot caps3_cas_10
+wait 1
+shot caps3_cas_11
+wait 1
+look -90 -30
+wait 0.5
+shot caps3_cas_up
+look -90 5
+wait 8
+# артналёт
+cmd pwpwarfare strike artillery -537 238
+wait 12
+shot caps3_arty_0
+wait 1
+shot caps3_arty_1
+wait 1
+shot caps3_arty_2
+wait 1
+shot caps3_arty_3
+wait 1
+shot caps3_arty_4
+wait 1
+shot caps3_arty_5
+wait 1
+shot caps3_arty_6
+wait 1
+shot caps3_arty_7
+wait 1
+shot caps3_arty_8
+wait 1
+shot caps3_arty_9
+wait 1
+shot caps3_arty_10
+wait 1
+shot caps3_arty_11
+wait 1
+# нок в бою
+cmd summon minecraft:marker -537 90 238 {Tags:["tg"]}
+wait 0.5
+send scene assault
+wait 3
+close
+cmd pwpbot fire enemy
+wait 0.5
+action
+wait 12
+cmd pwpbot fight
+wait 6
+cmd tag @e[type=player,name=!AnquineNFT,distance=..45,limit=1,sort=nearest] add dn
+wait 0.5
+cmd execute at @e[tag=dn,limit=1] run tp @s ~-3 ~ ~ facing entity @e[tag=dn,limit=1] eyes
+wait 1.5
+shot caps3_nok_0
+cmd damage @e[tag=dn,limit=1] 100 minecraft:generic
+wait 0.7
+shot caps3_nok_1
+wait 2
+shot caps3_nok_2
+wait 3
+shot caps3_nok_3
+cmd data get entity @e[tag=dn,limit=1] Health
+wait 1
+shot caps3_nok_4
+reset
+wait 2
+quit

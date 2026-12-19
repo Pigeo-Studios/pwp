@@ -1,0 +1,191 @@
+# Д3. HUD от первого лица (К3, К10, К15) - РУЧНАЯ съёмка. Сценарий готовит сцену, кадры ведёт работник клавишами и мышью.
+# Работник - обычный игрок синих (team BLUE), HUD включён, без камеры Режиссёра (камеру не стартовать). Запись идёт со старта сценария (-Record).
+# Каждое действие сделать 3-4 раза. Между блоками А/Б/В сценарий сам переставляет сцену; паузы wait - время на ручные действия. Продлить wait при необходимости.
+# Список клавиш: M - карта, ПКМ по карте - приказ, удержание подъёма (ПКМ/клавиша действия) бинтом, меню поддержки командира - из карточки «Меню PWP».
+# Запуск: shoot.ps1 -Scene <имя файла без .txt> -Record. Формат строк - шапка DirectorAutoTest.java.
+# Расчёт координат: ПОЛЕ x = -590 + f, z = 238 + r (вправо = юг +z), yaw = -90 - Л; ДОР x = -676 - r, z = 20 + f, yaw = -Л.
+# Глаза камеры y = 65 + h, не ниже 66,0 (трава и лес сняты /fill в шапке); строки GROUND - ещё ниже; y ног = глаза - 1,62.
+wait 5
+close
+cmd gamemode creative
+team BLUE
+wait 3
+close
+cmd gamemode creative
+# Режиссёр без гравитации: ключ камеры ставится там, куда tp, а не там, куда он упал за 0,4 с. Нет атрибута - ключи на земле (глаза 66,6).
+cmd attribute @s forge:entity_gravity base set 0
+cmd pwpbot remove
+wait 1
+send scene new
+wait 1
+cmd pwpbot add 9 blue
+wait 0.5
+cmd pwpbot add 4 red
+wait 8
+# Неуязвимость ботов и техники выключена (падения и остовы настоящие).
+send env day clear false false
+wait 1
+cmd spreadplayers -630 238 0 1 false @s
+# Чанки на дальнем tp не успевают: ждать >= 9 с (SCOUT).
+wait 14
+# Чистка своих сущностей прошлых дублей (все мои сущности несут тег tr).
+cmd kill @e[tag=tr]
+wait 0.5
+cmd forceload add -640 205 -520 270
+# Лес и трава сняты на всём поле боя x -672..-525, z 214..282: к западу от x -600 хвойный лес (записью Д1), камера шла в кронах.
+cmd forceload add -672 214 -525 282
+wait 6
+cmd fill -672 65 214 -628 78 263 air replace #minecraft:leaves
+cmd fill -672 65 214 -628 78 263 air replace #minecraft:logs
+cmd fill -672 79 214 -628 92 263 air replace #minecraft:leaves
+cmd fill -672 79 214 -628 92 263 air replace #minecraft:logs
+cmd fill -672 65 214 -628 66 263 air replace minecraft:grass
+cmd fill -672 65 214 -628 66 263 air replace minecraft:tall_grass
+cmd fill -672 65 214 -628 66 263 air replace minecraft:fern
+cmd fill -672 65 214 -628 66 263 air replace minecraft:large_fern
+cmd fill -672 65 264 -628 78 282 air replace #minecraft:leaves
+cmd fill -672 65 264 -628 78 282 air replace #minecraft:logs
+cmd fill -672 79 264 -628 92 282 air replace #minecraft:leaves
+cmd fill -672 79 264 -628 92 282 air replace #minecraft:logs
+cmd fill -672 65 264 -628 66 282 air replace minecraft:grass
+cmd fill -672 65 264 -628 66 282 air replace minecraft:tall_grass
+cmd fill -672 65 264 -628 66 282 air replace minecraft:fern
+cmd fill -672 65 264 -628 66 282 air replace minecraft:large_fern
+cmd fill -627 65 214 -583 78 263 air replace #minecraft:leaves
+cmd fill -627 65 214 -583 78 263 air replace #minecraft:logs
+cmd fill -627 79 214 -583 92 263 air replace #minecraft:leaves
+cmd fill -627 79 214 -583 92 263 air replace #minecraft:logs
+cmd fill -627 65 214 -583 66 263 air replace minecraft:grass
+cmd fill -627 65 214 -583 66 263 air replace minecraft:tall_grass
+cmd fill -627 65 214 -583 66 263 air replace minecraft:fern
+cmd fill -627 65 214 -583 66 263 air replace minecraft:large_fern
+cmd fill -627 65 264 -583 78 282 air replace #minecraft:leaves
+cmd fill -627 65 264 -583 78 282 air replace #minecraft:logs
+cmd fill -627 79 264 -583 92 282 air replace #minecraft:leaves
+cmd fill -627 79 264 -583 92 282 air replace #minecraft:logs
+cmd fill -627 65 264 -583 66 282 air replace minecraft:grass
+cmd fill -627 65 264 -583 66 282 air replace minecraft:tall_grass
+cmd fill -627 65 264 -583 66 282 air replace minecraft:fern
+cmd fill -627 65 264 -583 66 282 air replace minecraft:large_fern
+cmd fill -582 65 214 -538 78 263 air replace #minecraft:leaves
+cmd fill -582 65 214 -538 78 263 air replace #minecraft:logs
+cmd fill -582 79 214 -538 92 263 air replace #minecraft:leaves
+cmd fill -582 79 214 -538 92 263 air replace #minecraft:logs
+cmd fill -582 65 214 -538 66 263 air replace minecraft:grass
+cmd fill -582 65 214 -538 66 263 air replace minecraft:tall_grass
+cmd fill -582 65 214 -538 66 263 air replace minecraft:fern
+cmd fill -582 65 214 -538 66 263 air replace minecraft:large_fern
+cmd fill -582 65 264 -538 78 282 air replace #minecraft:leaves
+cmd fill -582 65 264 -538 78 282 air replace #minecraft:logs
+cmd fill -582 79 264 -538 92 282 air replace #minecraft:leaves
+cmd fill -582 79 264 -538 92 282 air replace #minecraft:logs
+cmd fill -582 65 264 -538 66 282 air replace minecraft:grass
+cmd fill -582 65 264 -538 66 282 air replace minecraft:tall_grass
+cmd fill -582 65 264 -538 66 282 air replace minecraft:fern
+cmd fill -582 65 264 -538 66 282 air replace minecraft:large_fern
+cmd fill -537 65 214 -525 78 263 air replace #minecraft:leaves
+cmd fill -537 65 214 -525 78 263 air replace #minecraft:logs
+cmd fill -537 79 214 -525 92 263 air replace #minecraft:leaves
+cmd fill -537 79 214 -525 92 263 air replace #minecraft:logs
+cmd fill -537 65 214 -525 66 263 air replace minecraft:grass
+cmd fill -537 65 214 -525 66 263 air replace minecraft:tall_grass
+cmd fill -537 65 214 -525 66 263 air replace minecraft:fern
+cmd fill -537 65 214 -525 66 263 air replace minecraft:large_fern
+cmd fill -537 65 264 -525 78 282 air replace #minecraft:leaves
+cmd fill -537 65 264 -525 78 282 air replace #minecraft:logs
+cmd fill -537 79 264 -525 92 282 air replace #minecraft:leaves
+cmd fill -537 79 264 -525 92 282 air replace #minecraft:logs
+cmd fill -537 65 264 -525 66 282 air replace minecraft:grass
+cmd fill -537 65 264 -525 66 282 air replace minecraft:tall_grass
+cmd fill -537 65 264 -525 66 282 air replace minecraft:fern
+cmd fill -537 65 264 -525 66 282 air replace minecraft:large_fern
+# Остатки старых проверок (hub_block/rally из caps): зелёные голограммы ФОБа в поле.
+cmd fill -606 65 246 -592 74 254 air
+cmd fill -580 65 220 -566 74 228 air
+cmd fill -640 65 230 -628 74 246 air
+wait 2
+send kit BOT:BOT_01 Officer
+send kit BOT:BOT_02 Medic
+send kit BOT:BOT_03 LMG
+send kit BOT:BOT_04 Rifleman
+send kit BOT:BOT_05 Assault
+send kit BOT:BOT_06 Grenadier
+send kit BOT:BOT_07 LAT
+send kit BOT:BOT_08 Rifleman
+send kit BOT:BOT_09 Marksman
+send kit BOT:BOT_10 Rifleman
+send kit BOT:BOT_11 Assault
+send kit BOT:BOT_12 LMG
+send kit BOT:BOT_13 LAT
+# === А (К3). Работник - лидер отряда из ботов.
+# ============================================================
+# PASS K3-A: карта (M), курсор к деревне, ПКМ -> «Атаковать», метка встаёт
+cmd say PASS K3-A
+cmd tp BOT_01 -625.5 66 234.5 -90 0
+cmd tp BOT_02 -625.5 66 238.5 -90 0
+cmd tp BOT_03 -625.5 66 242.5 -90 0
+cmd tp BOT_04 -628.5 66 234.5 -90 0
+cmd tp BOT_05 -628.5 66 238.5 -90 0
+cmd tp BOT_06 -628.5 66 242.5 -90 0
+cmd tp BOT_07 -631.5 66 234.5 -90 0
+cmd tp BOT_08 -631.5 66 238.5 -90 0
+cmd tp BOT_09 -631.5 66 242.5 -90 0
+cmd tp BOT_10 -519.5 66 232.5 90 0
+cmd tp BOT_11 -518.5 66 236.5 90 0
+cmd tp BOT_12 -517.5 66 240.5 90 0
+cmd tp BOT_13 -516.5 66 244.5 90 0
+cmd pwpbot my_squad blue
+wait 2
+cmd give @s tacz:modern_kinetic_gun{GunId:"tacz:ak47",GunCurrentAmmoCount:30,HasBulletInBarrel:1b} 1
+wait 1
+# РУЧНО: работник открывает карту M, ведёт курсор к деревне, ПКМ -> Атаковать. 3-4 дубля. Дым и дрон разведки для фона:
+cmd pwpwarfare strike uav -540 238
+wait 90
+# === Б (К10). Бинт в руке, перед работником лежит синий бот в ноке, круг подъёма 8 с.
+# ============================================================
+# PASS K10-B: подъём бинтом
+cmd say PASS K10-B
+cmd give @s pwp_medicine:bandage 6
+wait 1
+# Остов БМП вдали с огнём (f 40) и 3 стреляющих синих позади (BOT_01-03, огонь по врагу).
+cmd summon superbwarfare:bmp_2 -550 66.5 234 {Tags:["tr","wreck"],Rotation:[104f,0f]}
+wait 3
+cmd damage @e[tag=wreck,limit=1] 2000 minecraft:explosion
+cmd tp BOT_05 -623.5 66 238.5 -90 0
+cmd tp BOT_01 -631.5 66 235.5 -90 0
+cmd tp BOT_02 -633.5 66 238.5 -90 0
+cmd tp BOT_03 -635.5 66 241.5 -90 0
+cmd tp @s -626 66 238 -90 10
+wait 1
+send infantry stay enemy
+wait 0.5
+cmd pwpbot fire enemy
+wait 0.5
+# NEW
+cmd pwpbot down BOT_05
+# FALLBACK без down: cmd damage BOT_05 100 minecraft:generic
+# РУЧНО: работник подходит к BOT_05 (перед ним, 2 блока), удерживает подъём бинтом до конца круга; повторить - между дублями вернуть бота в нок:
+wait 25
+# NEW
+cmd pwpbot down BOT_05
+wait 25
+# NEW
+cmd pwpbot down BOT_05
+wait 25
+# NEW
+cmd pwpbot down BOT_05
+# Если подъёма в ноке нет (pwpbot up / обычный подъём): внешний кадр - медик над раненым (pwpbot medic on).
+# NEW
+cmd pwpbot medic on
+wait 30
+# === В (К15). Работник - командир: карта -> «Поддержка» -> «Артналёт» -> центр деревни, размер зоны, огонь.
+# ============================================================
+# PASS K15-C: меню командира, артналёт по центру деревни
+cmd say PASS K15-C
+cmd pwpwarfare makecmd 1
+wait 1
+# Условия способности (проверка 11): матч идёт, свой ФОБ или мейн рядом, первый залп доступен не сразу. Если не отзывается - снять открытое меню «Поддержка» с наведённым «Артналёт».
+wait 150
+cmd forceload remove all
+wait 2
+quit

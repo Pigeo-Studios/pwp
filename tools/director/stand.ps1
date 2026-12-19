@@ -15,7 +15,10 @@ param(
     [string]$Repo = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
     [string]$Dir = "$env:USERPROFILE\pwp-director-stand\match",
     [string]$Template = "$env:USERPROFILE\Desktop\PWP-TestLobby\PWP-Server\match_template",
-    [string]$Map = "$env:USERPROFILE\Desktop\PWP-TestLobby\lobby\maps\takmachka"
+    [string]$Map = "$env:USERPROFILE\Desktop\PWP-TestLobby\lobby\maps\takmachka",
+    # фракции сторон на стенде: в кадре стороны должны читаться (форма, техника); пусто — как в карте
+    [string]$Blue = "usa",
+    [string]$Red = "russia"
 )
 $ErrorActionPreference = "Stop"
 foreach ($p in $Template, $Map) { if (-not (Test-Path $p)) { throw "Нет $p — сначала стенд: tools\pwp-local.ps1 -Build" } }
@@ -24,6 +27,13 @@ New-Item -ItemType Directory -Force $Dir | Out-Null
 robocopy $Template $Dir /E /XD "mods_backup_*" /NFL /NDL /NJH /NJS /NP | Out-Null
 robocopy $Map "$Dir\takmachka" /E /NFL /NDL /NJH /NJS /NP | Out-Null
 & "$Repo\tools\pwp-server.ps1" -Server $Dir | Out-Null
+$mapCfg = "$Dir\takmachka\map_config.json"
+if ((Test-Path $mapCfg) -and ($Blue -or $Red)) {
+    $m = Get-Content -Raw -Encoding UTF8 $mapCfg | ConvertFrom-Json
+    if ($Blue) { $m.teams.BLUE.faction = $Blue }
+    if ($Red) { $m.teams.RED.faction = $Red }
+    [IO.File]::WriteAllText($mapCfg, ($m | ConvertTo-Json -Depth 30), (New-Object Text.UTF8Encoding $false))
+}
 Remove-Item -Recurse -Force "$Dir\mods_backup_*" -ErrorAction SilentlyContinue
 
 $rcon = -join ((48..57) + (97..122) | Get-Random -Count 16 | ForEach-Object { [char]$_ })

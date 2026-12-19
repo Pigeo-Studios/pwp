@@ -82,6 +82,8 @@ public final class DirectorService {
 
     /** «Как у меня» вместо id кита. */
     static final String KIT_ME = "$me";
+    /** Не режим, а действие наводчиков: один выстрел сейчас. */
+    static final String GUNNER_FIRE = "fire";
 
     static final List<String> TIMES = List.of("dawn", "day", "sunset", "night");
     static final List<String> WEATHERS = List.of("clear", "rain", "thunder");
@@ -291,6 +293,8 @@ public final class DirectorService {
     static String crew(ServerPlayer admin, DirectorSelect sel, String role) {
         VehicleEntity v = DirectorDrive.pointed(admin);
         if (v == null) return ERR_NO_VEHICLE;
+        if (v instanceof com.atsuishio.superbwarfare.entity.vehicle.MortarEntity mortar)
+            return mortarCrew(admin, sel, role, mortar);
         // в машинах SBW «на одного» башню ведёт водитель (место 0): отдельного наводчика нет
         if (role.equals(DirectorDrive.ROLE_GUNNER) && v.hasTurret() && v.getTurretControllerIndex() == 0) {
             return ERR_DRIVER_AIMS;
@@ -318,6 +322,33 @@ public final class DirectorService {
                         .map(p -> p.getScoreboardName() + "@" + v.getSeatIndex(p))
                         .toList());
         return ERR_NO_SEATS;
+    }
+
+    /**
+     * Расчёт миномёта: мест у миномёта SBW нет — первый выбранный бот встаёт за ним (наводчик/все места), машина
+     * идёт в сцену; наводит и стреляет ближайший бот ({@code DirectorDrive.mortarCrew}). «Высадить» — бот на месте.
+     */
+    private static String mortarCrew(
+            ServerPlayer admin,
+            DirectorSelect sel,
+            String role,
+            com.atsuishio.superbwarfare.entity.vehicle.MortarEntity mortar) {
+        track(mortar);
+        if (role.equals(DirectorDrive.ROLE_OUT)) return null;
+        if (!role.equals(DirectorDrive.ROLE_GUNNER) && !role.equals(DirectorDrive.ROLE_FILL)) return ERR_NO_SEATS;
+        List<ServerPlayer> bots = select(admin, sel);
+        if (bots.isEmpty()) return ERR_NO_BOTS;
+        ServerPlayer bot = bots.get(0);
+        BotDirection.direct(bot);
+        bot.stopRiding();
+        // за плитой, против хода ствола: в кадре видно, кто опускает мину
+        double rad = Math.toRadians(mortar.getYRot());
+        double x = mortar.getX() + Math.sin(rad) * 1.4;
+        double z = mortar.getZ() - Math.cos(rad) * 1.4;
+        bot.teleportTo(admin.serverLevel(), x, mortar.getY(), z, mortar.getYRot(), 10);
+        bot.setYHeadRot(mortar.getYRot());
+        bot.serverLevel().getChunkSource().move(bot);
+        return null;
     }
 
     /** Машина в списке сцены (номер); нет — добавить. */
@@ -426,8 +457,25 @@ public final class DirectorService {
         return false;
     }
 
+    /**
+     * Наводчики: {@code point} — по точке под прицелом и огонь на «Мотор!», {@code aim} — навести и молчать,
+     * {@code enemy} — по врагу, {@code off}; {@code fire} — один выстрел сейчас каждым наводчиком сцены (как только
+     * ствол дойдёт до наводки). Без наводки до {@code fire} — сначала навести на точку под прицелом.
+     */
     static String gunner(ServerPlayer admin, String mode) {
-        if (DirectorScene.GUNNER_POINT.equals(mode)) {
+        if (GUNNER_FIRE.equals(mode)) {
+            boolean hasTarget = DirectorScene.GUNNER_ENEMY.equals(scene.gunner)
+                    || (!DirectorScene.GUNNER_OFF.equals(scene.gunner) && scene.gunnerTarget != null);
+            if (!hasTarget) {
+                Vec3 p = lookPoint(admin);
+                if (p == null) return ERR_NO_TARGET;
+                scene.gunnerTarget = new double[] {p.x, p.y, p.z};
+                scene.gunner = DirectorScene.GUNNER_AIM;
+            }
+            DirectorDrive.fireOnce(admin.serverLevel());
+            return null;
+        }
+        if (DirectorScene.GUNNER_POINT.equals(mode) || DirectorScene.GUNNER_AIM.equals(mode)) {
             Vec3 p = lookPoint(admin);
             if (p == null) return ERR_NO_TARGET;
             scene.gunnerTarget = new double[] {p.x, p.y, p.z};
@@ -783,6 +831,8 @@ public final class DirectorService {
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         MinecraftServer server = event.getServer();
+        // дрон на маршруте летит и без машин сцены
+        DirectorDrone.tick(server);
         if (scene.vehicles.isEmpty() && !rolling && !immortal) return;
         ServerLevel level = server.overworld();
         long now = GameClock.serverTicks(server);
@@ -828,6 +878,7 @@ public final class DirectorService {
         saved = null;
         fireBefore = null;
         DirectorDrive.reset();
+        DirectorDrone.reset();
     }
 
     // ───────────────────────────── экран ─────────────────────────────

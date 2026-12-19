@@ -361,7 +361,7 @@ public class DirectorScreen extends Screen {
                                 () -> Component.translatable(
                                         K + "gunner." + str(DirectorClient.state(), "gunner", "off")),
                                 dir -> {
-                                    List<String> modes = List.of("off", "point", "enemy");
+                                    List<String> modes = List.of("off", "point", "aim", "enemy");
                                     int i = modes.indexOf(str(DirectorClient.state(), "gunner", "off"));
                                     String next = modes.get(Math.floorMod(i + dir, modes.size()));
                                     DirectorClient.state().addProperty("gunner", next);
@@ -372,6 +372,11 @@ public class DirectorScreen extends Screen {
                         UIButton.Style.DARK,
                         UIIcon.MAP,
                         () -> DirectorClient.send(new DirectorPackets.Gunner("point"))))
+                .buttons(button(
+                        "gunner.fire",
+                        UIButton.Style.DARK,
+                        UIIcon.FIRE_SUPPORT,
+                        () -> DirectorClient.send(new DirectorPackets.Gunner("fire"))))
                 .gap()
                 .paragraph(() -> Component.translatable(K + "hint.crew"), () -> PWPTheme.Text.MUTED);
         layer.add(l.build(left));
@@ -575,9 +580,10 @@ public class DirectorScreen extends Screen {
                                 () -> Component.translatable(K + "camera.mode."
                                         + DirectorCamera.mode.name().toLowerCase(Locale.ROOT)),
                                 dir -> {
+                                    // «за снарядом», «мимо» и «глазами дрона» — DirectorShellCamera
                                     DirectorCamera.Mode[] all = DirectorCamera.Mode.values();
-                                    DirectorCamera.mode =
-                                            all[Math.floorMod(DirectorCamera.mode.ordinal() + dir, all.length)];
+                                    int i = java.util.Arrays.asList(all).indexOf(DirectorCamera.mode);
+                                    DirectorCamera.mode = all[Math.floorMod(i + dir, all.length)];
                                 }))
                 .gap()
                 .section(Component.translatable(K + "camera.path"))

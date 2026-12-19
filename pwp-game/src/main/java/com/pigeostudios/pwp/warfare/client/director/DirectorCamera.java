@@ -27,7 +27,8 @@ import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
  * Камера «Режиссёра» — только клиент владельца, в режиме наблюдателя (вход — тем же пакетом, что «свободная камера»
  * наблюдения модератора). Положение — позиция зрителя раз в тик (игра сама сглаживает между тиками, чанки грузятся
  * вокруг), углы — каждый кадр из той же кривой. Пролёт по ключевым точкам ({@link CameraPath}), орбита, слежение.
- * «Чистый кадр» — без HUD, руки и ников, пока камера идёт.
+ * «Чистый кадр» — без HUD, руки и ников, пока камера идёт. За снарядом, «снаряд мимо» и глазами дрона —
+ * {@link DirectorShellCamera}.
  */
 @OnlyIn(Dist.CLIENT)
 @EventBusSubscriber(modid = "pwpwarfare", value = Dist.CLIENT)
@@ -35,7 +36,13 @@ public final class DirectorCamera {
     public enum Mode {
         PATH,
         ORBIT,
-        FOLLOW
+        FOLLOW,
+        /** За снарядом (ракетой, дроном), вылетевшим у цели. */
+        SHELL,
+        /** Камера стоит, поворачивается вслед снаряду. */
+        WATCH,
+        /** Глазами дрона-цели. */
+        POV
     }
 
     /** Ключевые точки пролёта (на сессию клиента). */
@@ -140,6 +147,7 @@ public final class DirectorCamera {
         if (mode != Mode.PATH && target(1F) == null) return false;
         // режим наблюдателя: полёт сквозь стены, чанки вокруг камеры — как у «свободной камеры» модератора
         if (!p.isSpectator()) ObserverClient.watch("");
+        if (DirectorShellCamera.handles(mode)) return startShell(mc, p);
         path = mode == Mode.PATH ? new CameraPath(KEYS, speed, ramp) : null;
         if (mode == Mode.ORBIT) {
             Vec3 c = target(1F);
@@ -164,9 +172,26 @@ public final class DirectorCamera {
         return true;
     }
 
+    /** Режимы «за летящим»: своя камера-сущность ({@link DirectorShellCamera}). */
+    private static boolean startShell(Minecraft mc, LocalPlayer p) {
+        CameraPath.Pose first = DirectorShellCamera.start(mode, targetId, targetPoint);
+        if (first == null) return false;
+        DirectorClient.send(new DirectorPackets.CameraAt(
+                first.x(), first.y() - p.getEyeHeight(), first.z(), first.yaw(), first.pitch()));
+        path = null;
+        ticks = 0;
+        running = true;
+        if (clean && !mc.options.hideGui) {
+            mc.options.hideGui = true;
+            hidGui = true;
+        }
+        return true;
+    }
+
     public static void stop() {
         if (!running) return;
         running = false;
+        DirectorShellCamera.stop();
         Minecraft mc = Minecraft.getInstance();
         if (hidGui) mc.options.hideGui = false;
         hidGui = false;
@@ -197,6 +222,8 @@ public final class DirectorCamera {
                 Vec3 c = target(partial);
                 yield c == null ? null : CameraPath.orbit(c.x, c.y, c.z, radius, height, orbitSpeed, orbitStart, t);
             }
+                // за летящим кадр ведёт DirectorShellCamera
+            case SHELL, WATCH, POV -> null;
             case FOLLOW -> {
                 Vec3 c = target(partial);
                 if (c == null) yield null;
@@ -220,6 +247,10 @@ public final class DirectorCamera {
             return;
         }
         ticks++;
+        if (DirectorShellCamera.handles(mode)) {
+            if (!DirectorShellCamera.tick()) stop();
+            return;
+        }
         if (mode == Mode.FOLLOW) {
             Entity e = targetEntity();
             // курс цели — плавно: машина дёрнулась — камера не дёргается
@@ -241,6 +272,10 @@ public final class DirectorCamera {
     @SubscribeEvent
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         if (!running) return;
+        if (DirectorShellCamera.handles(mode)) {
+            DirectorShellCamera.angles(event);
+            return;
+        }
         double t = ticks < 0 ? 0 : (ticks + event.getPartialTick()) / 20.0;
         CameraPath.Pose pose = pose(t, (float) event.getPartialTick());
         if (pose == null) return;

@@ -1,0 +1,309 @@
+# Д4. БМП красных (К6, К7). БМП-2 выкатывается и бьёт по цепи синих.
+# Проходы: K6 (ORBIT вокруг БМП, T+0) -> K7 (PATH, камера на T+1,2). Между ними reset.
+# Наводчик БМП: send gunner point по f 22, r 0 (точка на земле): бьёт сам с «Мотор!» каждые 4 тика, пока идёт дубль.
+# Красные пехотинцы стоят за бронёй и стреляют (infantry stay enemy: цель идёт всем ботам сразу, бежать они не будут).
+# NEW: pwpbot down <имя> / up <имя> - нок и подъём; пока нет - раскомментировать строки FALLBACK (cmd damage).
+# Запуск: shoot.ps1 -Scene <имя файла без .txt> -Record. Формат строк - шапка DirectorAutoTest.java.
+# Расчёт координат: ПОЛЕ x = -590 + f, z = 238 + r (вправо = юг +z), yaw = -90 - Л; ДОР x = -676 - r, z = 20 + f, yaw = -Л.
+# Глаза камеры y = 65 + h, не ниже 66,0 (трава и лес сняты /fill в шапке); строки GROUND - ещё ниже; y ног = глаза - 1,62.
+wait 5
+close
+cmd gamemode creative
+team AUTO
+wait 3
+close
+cmd gamemode creative
+# Режиссёр без гравитации: ключ камеры ставится там, куда tp, а не там, куда он упал за 0,4 с. Нет атрибута - ключи на земле (глаза 66,6).
+cmd attribute @s forge:entity_gravity base set 0
+cmd pwpbot remove
+wait 1
+send scene new
+wait 1
+cmd pwpbot add 9 blue
+wait 0.5
+cmd pwpbot add 6 red
+wait 8
+# Неуязвимость ботов и техники выключена (падения и остовы настоящие).
+send env day clear false false
+cmd time set 9500
+wait 1
+cmd spreadplayers -590 238 0 1 false @s
+# Чанки на дальнем tp не успевают: ждать >= 9 с (SCOUT).
+wait 14
+# Чистка своих сущностей прошлых дублей (все мои сущности несут тег tr).
+cmd kill @e[tag=tr]
+wait 0.5
+cmd forceload add -620 205 -505 270
+# Лес и трава сняты на всём поле боя x -672..-525, z 214..282: к западу от x -600 хвойный лес (записью Д1), камера шла в кронах.
+cmd forceload add -672 214 -525 282
+wait 6
+cmd fill -672 65 214 -628 78 263 air replace #minecraft:leaves
+cmd fill -672 65 214 -628 78 263 air replace #minecraft:logs
+cmd fill -672 79 214 -628 92 263 air replace #minecraft:leaves
+cmd fill -672 79 214 -628 92 263 air replace #minecraft:logs
+cmd fill -672 65 214 -628 66 263 air replace minecraft:tall_grass
+cmd fill -672 65 214 -628 66 263 air replace minecraft:large_fern
+cmd fill -672 65 264 -628 78 282 air replace #minecraft:leaves
+cmd fill -672 65 264 -628 78 282 air replace #minecraft:logs
+cmd fill -672 79 264 -628 92 282 air replace #minecraft:leaves
+cmd fill -672 79 264 -628 92 282 air replace #minecraft:logs
+cmd fill -672 65 264 -628 66 282 air replace minecraft:tall_grass
+cmd fill -672 65 264 -628 66 282 air replace minecraft:large_fern
+cmd fill -627 65 214 -583 78 263 air replace #minecraft:leaves
+cmd fill -627 65 214 -583 78 263 air replace #minecraft:logs
+cmd fill -627 79 214 -583 92 263 air replace #minecraft:leaves
+cmd fill -627 79 214 -583 92 263 air replace #minecraft:logs
+cmd fill -627 65 214 -583 66 263 air replace minecraft:tall_grass
+cmd fill -627 65 214 -583 66 263 air replace minecraft:large_fern
+cmd fill -627 65 264 -583 78 282 air replace #minecraft:leaves
+cmd fill -627 65 264 -583 78 282 air replace #minecraft:logs
+cmd fill -627 79 264 -583 92 282 air replace #minecraft:leaves
+cmd fill -627 79 264 -583 92 282 air replace #minecraft:logs
+cmd fill -627 65 264 -583 66 282 air replace minecraft:tall_grass
+cmd fill -627 65 264 -583 66 282 air replace minecraft:large_fern
+cmd fill -582 65 214 -538 78 263 air replace #minecraft:leaves
+cmd fill -582 65 214 -538 78 263 air replace #minecraft:logs
+cmd fill -582 79 214 -538 92 263 air replace #minecraft:leaves
+cmd fill -582 79 214 -538 92 263 air replace #minecraft:logs
+cmd fill -582 65 214 -538 66 263 air replace minecraft:tall_grass
+cmd fill -582 65 214 -538 66 263 air replace minecraft:large_fern
+cmd fill -582 65 264 -538 78 282 air replace #minecraft:leaves
+cmd fill -582 65 264 -538 78 282 air replace #minecraft:logs
+cmd fill -582 79 264 -538 92 282 air replace #minecraft:leaves
+cmd fill -582 79 264 -538 92 282 air replace #minecraft:logs
+cmd fill -582 65 264 -538 66 282 air replace minecraft:tall_grass
+cmd fill -582 65 264 -538 66 282 air replace minecraft:large_fern
+cmd fill -537 65 214 -525 78 263 air replace #minecraft:leaves
+cmd fill -537 65 214 -525 78 263 air replace #minecraft:logs
+cmd fill -537 79 214 -525 92 263 air replace #minecraft:leaves
+cmd fill -537 79 214 -525 92 263 air replace #minecraft:logs
+cmd fill -537 65 214 -525 66 263 air replace minecraft:tall_grass
+cmd fill -537 65 214 -525 66 263 air replace minecraft:large_fern
+cmd fill -537 65 264 -525 78 282 air replace #minecraft:leaves
+cmd fill -537 65 264 -525 78 282 air replace #minecraft:logs
+cmd fill -537 79 264 -525 92 282 air replace #minecraft:leaves
+cmd fill -537 79 264 -525 92 282 air replace #minecraft:logs
+cmd fill -537 65 264 -525 66 282 air replace minecraft:tall_grass
+cmd fill -537 65 264 -525 66 282 air replace minecraft:large_fern
+# Остатки старых проверок (hub_block/rally из caps): зелёные голограммы ФОБа в поле.
+cmd fill -606 65 246 -592 74 254 air
+cmd fill -580 65 220 -566 74 228 air
+cmd fill -640 65 230 -628 74 246 air
+wait 2
+# БМП-2 красных: пошаговый старт f 62 -> f 56, r -4 (точки A(-526,236) B(-530,235) C(-534,234)); line ставит машину на 2 блока позади A.
+# v3: флаги сторон (красный — деревня, синий — тыл синих)
+cmd execute positioned -522 0 242 positioned over motion_blocking_no_leaves positioned ~1 ~ ~ run fill ~ ~8 ~1 ~ ~11 ~6 minecraft:red_wool
+cmd execute positioned -522 0 242 positioned over motion_blocking_no_leaves positioned ~1 ~ ~ run fill ~ ~ ~ ~ ~12 ~ minecraft:oak_fence
+cmd execute positioned -509 0 232 positioned over motion_blocking_no_leaves positioned ~1 ~ ~ run fill ~ ~8 ~1 ~ ~11 ~6 minecraft:red_wool
+cmd execute positioned -509 0 232 positioned over motion_blocking_no_leaves positioned ~1 ~ ~ run fill ~ ~ ~ ~ ~12 ~ minecraft:oak_fence
+cmd execute positioned -619 0 230 positioned over motion_blocking_no_leaves positioned ~1 ~ ~ run fill ~ ~8 ~1 ~ ~11 ~6 minecraft:blue_wool
+cmd execute positioned -619 0 230 positioned over motion_blocking_no_leaves positioned ~1 ~ ~ run fill ~ ~ ~ ~ ~12 ~ minecraft:oak_fence
+wait 1
+cmd summon superbwarfare:bmp_2 -526 66.5 236 {Tags:["tr","bmp"],Rotation:[104f,0f]}
+# LAV синих стоит f 15, r 6 без экипажа (декорация).
+cmd summon superbwarfare:lav_25 -575 66.5 244 {Tags:["tr","lav"],Rotation:[-90f,0f]}
+wait 3
+# Цепь синих: f 20, r -8..8, лицом на восток.
+cmd tp BOT_01 -569.5 66 238.5 -90 0
+cmd tp BOT_02 -569.5 66 236.5 -90 0
+cmd tp BOT_03 -569.5 66 240.5 -90 0
+cmd tp BOT_04 -572.5 66 234.5 -90 0
+cmd tp BOT_05 -569.5 66 242.5 -90 0
+cmd tp BOT_06 -572.5 66 232.5 -90 0
+cmd tp BOT_07 -569.5 66 244.5 -90 0
+cmd tp BOT_08 -572.5 66 230.5 -90 0
+cmd tp BOT_09 -569.5 66 246.5 -90 0
+# Красные за БМП: BOT_12-15 на f 62..63, r -8..-1, лицом на запад. BOT_10, BOT_11 - экипаж БМП.
+cmd tp BOT_12 -527.5 66 230.5 90 0
+cmd tp BOT_13 -519.5 66 233.5 90 0
+cmd tp BOT_14 -519.5 66 235.5 90 0
+cmd tp BOT_15 -519.5 66 237.5 90 0
+send kit BOT:BOT_01 Officer
+send kit BOT:BOT_02 Medic
+send kit BOT:BOT_03 LMG
+send kit BOT:BOT_04 Rifleman
+send kit BOT:BOT_05 Assault
+send kit BOT:BOT_06 Grenadier
+send kit BOT:BOT_07 LAT
+send kit BOT:BOT_08 Rifleman
+send kit BOT:BOT_09 Marksman
+send kit BOT:BOT_10 Rifleman
+send kit BOT:BOT_11 Assault
+send kit BOT:BOT_12 LMG
+send kit BOT:BOT_13 LAT
+send kit BOT:BOT_14 Rifleman
+send kit BOT:BOT_15 Grenadier
+cmd execute at @e[tag=bmp,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=bmp,limit=1]
+wait 1
+send crew BOT:BOT_10 driver
+wait 0.3
+cmd effect give BOT_10 minecraft:invisibility infinite 0 true
+cmd item replace entity BOT_10 armor.head with minecraft:air
+cmd item replace entity BOT_10 armor.chest with minecraft:air
+cmd item replace entity BOT_10 armor.legs with minecraft:air
+cmd item replace entity BOT_10 armor.feet with minecraft:air
+cmd item replace entity BOT_10 weapon.mainhand with minecraft:air
+cmd item replace entity BOT_10 weapon.offhand with minecraft:air
+wait 0.6
+# Если «наводчика нет, башню ведёт водитель» - вторая строка вернёт ошибку, это нормально.
+cmd execute at @e[tag=bmp,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=bmp,limit=1]
+wait 1
+send crew BOT:BOT_11 gunner
+wait 0.3
+cmd effect give BOT_11 minecraft:invisibility infinite 0 true
+cmd item replace entity BOT_11 armor.head with minecraft:air
+cmd item replace entity BOT_11 armor.chest with minecraft:air
+cmd item replace entity BOT_11 armor.legs with minecraft:air
+cmd item replace entity BOT_11 armor.feet with minecraft:air
+cmd item replace entity BOT_11 weapon.mainhand with minecraft:air
+cmd item replace entity BOT_11 weapon.offhand with minecraft:air
+wait 0.6
+send route clear 25 9
+wait 0.5
+cmd tp @s -526 66 236
+wait 0.5
+send route add 25 9
+wait 0.5
+cmd tp @s -530 66 235
+wait 0.5
+send route add 25 9
+wait 0.5
+cmd tp @s -534 66 234
+wait 0.5
+send route add 25 9
+wait 0.5
+send route speed 10 9
+wait 0.5
+send route line 10 9
+wait 1.5
+# Наводка БМП по f 22, r 0 (-568, 238).
+cmd tp @s -545 66 242 facing -568 65 238
+wait 0.5
+send gunner point
+wait 0.5
+send infantry stay enemy
+wait 0.5
+send take remember
+wait 1
+# ============================================================
+# PASS K6: БМП-2 бьёт из автопушки, ORBIT вокруг машины
+cmd say PASS K6
+# Камера стоит южнее машины: цель - БМП под прицелом, орбита радиус 8, 20 град/с, высота 6.
+cmd tp @s -534 66 252 facing entity @e[tag=bmp,limit=1]
+wait 0.6
+camera target
+camera mode orbit
+camera radius 6
+camera orbit 28
+camera height 3
+camera start
+wait 0.8
+# Дымовая шашка на f 24, r -6 в момент «Мотор!».
+cmd summon superbwarfare:m18_smoke_grenade -566 67 232 {Tags:["tr","smoke"]}
+# PEAK 15.0: первая вспышка автопушки БМП (на «Мотор!» наводчик в режиме point бьёт сразу; клип брать за 1 кадрик до вспышки)
+action
+wait 6
+reset
+wait 0.5
+cmd effect give BOT_10 minecraft:invisibility infinite 0 true
+cmd item replace entity BOT_10 armor.head with minecraft:air
+cmd item replace entity BOT_10 armor.chest with minecraft:air
+cmd item replace entity BOT_10 armor.legs with minecraft:air
+cmd item replace entity BOT_10 armor.feet with minecraft:air
+cmd item replace entity BOT_10 weapon.mainhand with minecraft:air
+cmd item replace entity BOT_10 weapon.offhand with minecraft:air
+cmd effect give BOT_11 minecraft:invisibility infinite 0 true
+cmd item replace entity BOT_11 armor.head with minecraft:air
+cmd item replace entity BOT_11 armor.chest with minecraft:air
+cmd item replace entity BOT_11 armor.legs with minecraft:air
+cmd item replace entity BOT_11 armor.feet with minecraft:air
+cmd item replace entity BOT_11 weapon.mainhand with minecraft:air
+cmd item replace entity BOT_11 weapon.offhand with minecraft:air
+wait 3
+# ============================================================
+# PASS K7: очередь по цепи, боец падает, медик поднимает (PATH с юга вдоль цепи, не ближе 3 блоков к бойцам и LAV)
+cmd say PASS K7
+camera clear
+# P1: f 30, r 12, h 2.5, Л130, +0  ->  x -560, z 250, глаза y 67.5
+cmd tp @s -560 65.88 250 140 0
+wait 0.4
+camera key
+# P2: f 24, r 11, h 2.5, Л110, -2  ->  x -566, z 249, глаза y 67.5
+cmd tp @s -566 65.88 249 160 -2
+wait 0.4
+camera key
+# P3: f 18, r 11, h 3, Л80, +0  ->  x -572, z 249, глаза y 68
+cmd tp @s -572 66.38 249 -170 0
+wait 0.4
+camera key
+# P4: f 12, r 12, h 4, Л56, +3  ->  x -578, z 250, глаза y 69
+cmd tp @s -578 67.38 250 -146 3
+wait 0.4
+camera key
+# хвост пути (+1,5 с хода после последней точки)
+cmd tp @s -588.36 67.38 251.73 -146 3
+wait 0.4
+camera key
+camera mode path
+camera speed 7
+camera ramp 1
+# Камера стартует позже «Мотор!»: цель сброшена (взгляд в небо), режим follow без цели не стартует.
+look 0 -90
+camera target
+look 140 0
+camera mode follow
+cmd summon superbwarfare:m18_smoke_grenade -566 67 232 {Tags:["tr","smoke"]}
+action
+wait 1.2
+camera mode path
+camera start
+# T+2,0: разрыв очереди в цепи, T+2,3: BOT_03 в ноке, T+4,6: ближайший боец (медик) подходит и перевязывает ~8 с.
+wait 0.8
+# PEAK 17.5: первый разрыв в цепи (второй кадрик клипа)
+cmd summon minecraft:tnt -566 66 236 {Fuse:2}
+wait 0.3
+# NEW
+cmd pwpbot down BOT_03
+# FALLBACK без down: cmd damage BOT_03 100 minecraft:generic
+wait 2.3
+# NEW
+cmd pwpbot up BOT_03
+wait 5
+reset
+wait 0.5
+cmd effect give BOT_10 minecraft:invisibility infinite 0 true
+cmd item replace entity BOT_10 armor.head with minecraft:air
+cmd item replace entity BOT_10 armor.chest with minecraft:air
+cmd item replace entity BOT_10 armor.legs with minecraft:air
+cmd item replace entity BOT_10 armor.feet with minecraft:air
+cmd item replace entity BOT_10 weapon.mainhand with minecraft:air
+cmd item replace entity BOT_10 weapon.offhand with minecraft:air
+cmd effect give BOT_11 minecraft:invisibility infinite 0 true
+cmd item replace entity BOT_11 armor.head with minecraft:air
+cmd item replace entity BOT_11 armor.chest with minecraft:air
+cmd item replace entity BOT_11 armor.legs with minecraft:air
+cmd item replace entity BOT_11 armor.feet with minecraft:air
+cmd item replace entity BOT_11 weapon.mainhand with minecraft:air
+cmd item replace entity BOT_11 weapon.offhand with minecraft:air
+wait 3
+camera stop
+reset
+wait 0.5
+cmd effect give BOT_10 minecraft:invisibility infinite 0 true
+cmd item replace entity BOT_10 armor.head with minecraft:air
+cmd item replace entity BOT_10 armor.chest with minecraft:air
+cmd item replace entity BOT_10 armor.legs with minecraft:air
+cmd item replace entity BOT_10 armor.feet with minecraft:air
+cmd item replace entity BOT_10 weapon.mainhand with minecraft:air
+cmd item replace entity BOT_10 weapon.offhand with minecraft:air
+cmd effect give BOT_11 minecraft:invisibility infinite 0 true
+cmd item replace entity BOT_11 armor.head with minecraft:air
+cmd item replace entity BOT_11 armor.chest with minecraft:air
+cmd item replace entity BOT_11 armor.legs with minecraft:air
+cmd item replace entity BOT_11 armor.feet with minecraft:air
+cmd item replace entity BOT_11 weapon.mainhand with minecraft:air
+cmd item replace entity BOT_11 weapon.offhand with minecraft:air
+wait 2
+cmd forceload remove all
+wait 2
+quit

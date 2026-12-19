@@ -1,0 +1,372 @@
+# Д2. Десант (К2, К4, К5, К29). LAV-25 синих, девять бойцов.
+# Проходы: K2 (посадка) -> K4 (LAV идёт через поле) -> K5 (торможение и высадка) -> K29 (закат, дорога x -676).
+# LAV: BOT_08 водитель; в K4/K5 все синие сидят десантом (send crew BLUE passengers; мест может быть мало - остальные стоят рядом).
+# В K2 посадка = мгновенная пересадка сервером, когда бойцы добежали (T+2,3); трогается LAV сам с разгоном около T+2-3.
+# Красные в этом дубле не нужны: общая цель infantry here идёт всем ботам, красные побежали бы вместе с синими.
+# Запуск: shoot.ps1 -Scene <имя файла без .txt> -Record. Формат строк - шапка DirectorAutoTest.java.
+# Расчёт координат: ПОЛЕ x = -590 + f, z = 238 + r (вправо = юг +z), yaw = -90 - Л; ДОР x = -676 - r, z = 20 + f, yaw = -Л.
+# Глаза камеры y = 65 + h, не ниже 66,0 (трава и лес сняты /fill в шапке); строки GROUND - ещё ниже; y ног = глаза - 1,62.
+wait 5
+close
+cmd gamemode creative
+team AUTO
+wait 3
+close
+cmd gamemode creative
+# Режиссёр без гравитации: ключ камеры ставится там, куда tp, а не там, куда он упал за 0,4 с. Нет атрибута - ключи на земле (глаза 66,6).
+cmd attribute @s forge:entity_gravity base set 0
+cmd pwpbot remove
+wait 1
+send scene new
+wait 1
+cmd pwpbot add 9 blue
+wait 8
+# Неуязвимость ботов и техники выключена (падения и остовы настоящие).
+send env day clear false false
+wait 1
+cmd spreadplayers -590 238 0 1 false @s
+# Чанки на дальнем tp не успевают: ждать >= 9 с (SCOUT).
+wait 14
+# Чистка своих сущностей прошлых дублей (все мои сущности несут тег tr).
+cmd kill @e[tag=tr]
+wait 0.5
+cmd forceload add -665 215 -565 265
+# Лес и трава сняты на всём поле боя x -672..-525, z 214..282: к западу от x -600 хвойный лес (записью Д1), камера шла в кронах.
+cmd forceload add -672 214 -525 282
+wait 6
+cmd fill -672 65 214 -628 78 263 air replace #minecraft:leaves
+cmd fill -672 65 214 -628 78 263 air replace #minecraft:logs
+cmd fill -672 79 214 -628 92 263 air replace #minecraft:leaves
+cmd fill -672 79 214 -628 92 263 air replace #minecraft:logs
+cmd fill -672 65 214 -628 66 263 air replace minecraft:grass
+cmd fill -672 65 214 -628 66 263 air replace minecraft:tall_grass
+cmd fill -672 65 214 -628 66 263 air replace minecraft:fern
+cmd fill -672 65 214 -628 66 263 air replace minecraft:large_fern
+cmd fill -672 65 264 -628 78 282 air replace #minecraft:leaves
+cmd fill -672 65 264 -628 78 282 air replace #minecraft:logs
+cmd fill -672 79 264 -628 92 282 air replace #minecraft:leaves
+cmd fill -672 79 264 -628 92 282 air replace #minecraft:logs
+cmd fill -672 65 264 -628 66 282 air replace minecraft:grass
+cmd fill -672 65 264 -628 66 282 air replace minecraft:tall_grass
+cmd fill -672 65 264 -628 66 282 air replace minecraft:fern
+cmd fill -672 65 264 -628 66 282 air replace minecraft:large_fern
+cmd fill -627 65 214 -583 78 263 air replace #minecraft:leaves
+cmd fill -627 65 214 -583 78 263 air replace #minecraft:logs
+cmd fill -627 79 214 -583 92 263 air replace #minecraft:leaves
+cmd fill -627 79 214 -583 92 263 air replace #minecraft:logs
+cmd fill -627 65 214 -583 66 263 air replace minecraft:grass
+cmd fill -627 65 214 -583 66 263 air replace minecraft:tall_grass
+cmd fill -627 65 214 -583 66 263 air replace minecraft:fern
+cmd fill -627 65 214 -583 66 263 air replace minecraft:large_fern
+cmd fill -627 65 264 -583 78 282 air replace #minecraft:leaves
+cmd fill -627 65 264 -583 78 282 air replace #minecraft:logs
+cmd fill -627 79 264 -583 92 282 air replace #minecraft:leaves
+cmd fill -627 79 264 -583 92 282 air replace #minecraft:logs
+cmd fill -627 65 264 -583 66 282 air replace minecraft:grass
+cmd fill -627 65 264 -583 66 282 air replace minecraft:tall_grass
+cmd fill -627 65 264 -583 66 282 air replace minecraft:fern
+cmd fill -627 65 264 -583 66 282 air replace minecraft:large_fern
+cmd fill -582 65 214 -538 78 263 air replace #minecraft:leaves
+cmd fill -582 65 214 -538 78 263 air replace #minecraft:logs
+cmd fill -582 79 214 -538 92 263 air replace #minecraft:leaves
+cmd fill -582 79 214 -538 92 263 air replace #minecraft:logs
+cmd fill -582 65 214 -538 66 263 air replace minecraft:grass
+cmd fill -582 65 214 -538 66 263 air replace minecraft:tall_grass
+cmd fill -582 65 214 -538 66 263 air replace minecraft:fern
+cmd fill -582 65 214 -538 66 263 air replace minecraft:large_fern
+cmd fill -582 65 264 -538 78 282 air replace #minecraft:leaves
+cmd fill -582 65 264 -538 78 282 air replace #minecraft:logs
+cmd fill -582 79 264 -538 92 282 air replace #minecraft:leaves
+cmd fill -582 79 264 -538 92 282 air replace #minecraft:logs
+cmd fill -582 65 264 -538 66 282 air replace minecraft:grass
+cmd fill -582 65 264 -538 66 282 air replace minecraft:tall_grass
+cmd fill -582 65 264 -538 66 282 air replace minecraft:fern
+cmd fill -582 65 264 -538 66 282 air replace minecraft:large_fern
+cmd fill -537 65 214 -525 78 263 air replace #minecraft:leaves
+cmd fill -537 65 214 -525 78 263 air replace #minecraft:logs
+cmd fill -537 79 214 -525 92 263 air replace #minecraft:leaves
+cmd fill -537 79 214 -525 92 263 air replace #minecraft:logs
+cmd fill -537 65 214 -525 66 263 air replace minecraft:grass
+cmd fill -537 65 214 -525 66 263 air replace minecraft:tall_grass
+cmd fill -537 65 214 -525 66 263 air replace minecraft:fern
+cmd fill -537 65 214 -525 66 263 air replace minecraft:large_fern
+cmd fill -537 65 264 -525 78 282 air replace #minecraft:leaves
+cmd fill -537 65 264 -525 78 282 air replace #minecraft:logs
+cmd fill -537 79 264 -525 92 282 air replace #minecraft:leaves
+cmd fill -537 79 264 -525 92 282 air replace #minecraft:logs
+cmd fill -537 65 264 -525 66 282 air replace minecraft:grass
+cmd fill -537 65 264 -525 66 282 air replace minecraft:tall_grass
+cmd fill -537 65 264 -525 66 282 air replace minecraft:fern
+cmd fill -537 65 264 -525 66 282 air replace minecraft:large_fern
+# Остатки старых проверок (hub_block/rally из caps): зелёные голограммы ФОБа в поле.
+cmd fill -606 65 246 -592 74 254 air
+cmd fill -580 65 220 -566 74 228 air
+cmd fill -640 65 230 -628 74 246 air
+wait 2
+# LAV-25 на f -56, r 0, носом на восток (x -646, z 238).
+cmd summon superbwarfare:lav_25 -646 66.5 238 {Tags:["tr","lav"],Rotation:[-90f,0f]}
+wait 3
+# Бойцы (BOT_01-BOT_07, BOT_09) в ~12 блоках от борта: f -68..-62, r 6..12 (юго-запад от LAV).
+cmd tp BOT_01 -651.5 66 243.5 -145 0
+cmd tp BOT_02 -652.5 66 245.5 -145 0
+cmd tp BOT_03 -650.5 66 246.5 -145 0
+cmd tp BOT_04 -653.5 66 243.5 -145 0
+cmd tp BOT_05 -651.5 66 247.5 -145 0
+cmd tp BOT_06 -654.5 66 245.5 -145 0
+cmd tp BOT_07 -653.5 66 247.5 -145 0
+cmd tp BOT_09 -655.5 66 244.5 -145 0
+# BOT_08 - водитель LAV, ставится в машину командой.
+send kit BOT:BOT_01 Officer
+send kit BOT:BOT_02 Medic
+send kit BOT:BOT_03 LMG
+send kit BOT:BOT_04 Rifleman
+send kit BOT:BOT_05 Assault
+send kit BOT:BOT_06 Grenadier
+send kit BOT:BOT_07 LAT
+send kit BOT:BOT_08 Rifleman
+send kit BOT:BOT_09 Marksman
+cmd execute at @e[tag=lav,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=lav,limit=1]
+wait 1
+send crew BOT:BOT_08 driver
+wait 0.6
+# Цель пехоты - борт LAV (f -57, r 3): они бегут и ждут посадки.
+cmd tp @s -640 66 248 facing -647 65 241
+wait 0.5
+send infantry here off
+wait 0.5
+send take remember
+wait 1
+# ============================================================
+# PASS K2: отряд садится в LAV, LAV трогается (PATH низкая дуга)
+cmd say PASS K2
+camera clear
+# P1: f -50, r 9, h 1.5, Л124, -3  ->  x -640, z 247, глаза y 66.5
+cmd tp @s -640 64.88 247 146 -3
+wait 0.4
+camera key
+# P2: f -54, r 7, h 2.5, Л106, +0  ->  x -644, z 245, глаза y 67.5
+cmd tp @s -644 65.88 245 164 0
+wait 0.4
+camera key
+# P3: f -58, r 5, h 3.5, Л68, +4  ->  x -648, z 243, глаза y 68.5
+cmd tp @s -648 66.88 243 -158 4
+wait 0.4
+camera key
+# хвост пути (+1,5 с хода после последней точки)
+cmd tp @s -656.05 66.88 238.98 -158 4
+wait 0.4
+camera key
+camera mode path
+camera speed 6
+camera ramp 1
+# Камера смотрит на LAV: send crew берёт машину под прицелом камеры (камера и есть Режиссёр).
+camera start
+wait 0.8
+action
+# PEAK -: пика нет; последний боец садится ~2,5 с клипа, LAV трогается ~3,0 с
+# Бойцы бегут ~7 блоков (1,3 с); сажаем по одному с интервалом 0,3 с (камера всё время смотрит на LAV).
+wait 1.3
+send crew BOT:BOT_01 passengers
+wait 0.3
+send crew BOT:BOT_02 passengers
+wait 0.3
+send crew BOT:BOT_03 passengers
+wait 0.3
+send crew BOT:BOT_04 passengers
+wait 0.3
+send crew BOT:BOT_05 passengers
+wait 0.3
+send crew BOT:BOT_06 passengers
+wait 0.3
+send crew BOT:BOT_07 passengers
+wait 0.3
+send crew BOT:BOT_09 passengers
+wait 0.3
+wait 4
+reset
+wait 3
+# K4/K5: снова посадить всех десантом и запомнить сидящими.
+cmd execute at @e[tag=lav,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=lav,limit=1]
+wait 1
+send crew BOT:BOT_01 passengers
+wait 0.6
+cmd execute at @e[tag=lav,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=lav,limit=1]
+wait 1
+send crew BOT:BOT_02 passengers
+wait 0.6
+cmd execute at @e[tag=lav,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=lav,limit=1]
+wait 1
+send crew BOT:BOT_03 passengers
+wait 0.6
+cmd execute at @e[tag=lav,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=lav,limit=1]
+wait 1
+send crew BOT:BOT_04 passengers
+wait 0.6
+cmd execute at @e[tag=lav,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=lav,limit=1]
+wait 1
+send crew BOT:BOT_05 passengers
+wait 0.6
+cmd execute at @e[tag=lav,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=lav,limit=1]
+wait 1
+send crew BOT:BOT_06 passengers
+wait 0.6
+cmd execute at @e[tag=lav,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=lav,limit=1]
+wait 1
+send crew BOT:BOT_07 passengers
+wait 0.6
+cmd execute at @e[tag=lav,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=lav,limit=1]
+wait 1
+send crew BOT:BOT_09 passengers
+wait 0.6
+# Маршрут LAV (пошаговый, y не важен): (-644,238) -> (-618,239) -> (-598,242) -> (-575,244) = f -54 -> f 15, r 0 -> 6. 25 км/ч. line ставит LAV на 2 блока позади первой точки.
+send route clear 25 9
+wait 0.5
+cmd tp @s -644 66 238
+wait 0.5
+send route add 25 9
+wait 0.5
+cmd tp @s -618 66 239
+wait 0.5
+send route add 25 9
+wait 0.5
+cmd tp @s -598 66 242
+wait 0.5
+send route add 25 9
+wait 0.5
+cmd tp @s -575 66 244
+wait 0.5
+send route add 25 9
+wait 0.5
+send route speed 25 9
+wait 0.5
+send route line 25 9
+wait 1.5
+send take remember
+wait 1
+# Прогрев двигателя LAV (холодный старт даёт ~7 с простоя): короткий прогон и сброс.
+action
+wait 9
+reset
+wait 3
+# ============================================================
+# PASS K4: LAV с десантом идёт через поле, камера рядом (PATH проезд параллельно)
+cmd say PASS K4
+camera clear
+# P1: f -48, r 9, h 1.5, Л80, -2  ->  x -638, z 247, глаза y 66.5
+cmd tp @s -638 64.88 247 -170 -2
+wait 0.4
+camera key
+# P2: f -36, r 8, h 2.5, Л95, +0  ->  x -626, z 246, глаза y 67.5
+cmd tp @s -626 65.88 246 175 0
+wait 0.4
+camera key
+# P3: f -20, r 7, h 3, Л110, -3  ->  x -610, z 245, глаза y 68
+cmd tp @s -610 66.38 245 160 -3
+wait 0.4
+camera key
+# P4: f -6, r 10, h 5, Л130, +5  ->  x -596, z 248, глаза y 70
+cmd tp @s -596 68.38 248 140 5
+wait 0.4
+camera key
+# хвост пути (+1,5 с хода после последней точки)
+cmd tp @s -585.73 68.38 250.2 140 5
+wait 0.4
+camera key
+camera mode path
+camera speed 7
+camera ramp 1
+# Камера параллельно LAV (25 км/ч = 6,9 б/с), заглядывает на борт и поднимается; LAV прогрет.
+# Камера стартует позже «Мотор!»: цель сброшена (взгляд в небо), режим follow без цели не стартует.
+look 0 -90
+camera target
+look -170 -2
+camera mode follow
+# LAV у f -35 примерно на T+4,5 (разгон 25 км/ч); камера стартует на T+4,0, движется с T+4,5.
+action
+# LAV трогается то сразу, то через ~7 с (холодный двигатель, записи 2 и 3); камера на T+2,5 - если LAV ещё стоит, клип брать позже.
+wait 1.0
+camera mode path
+camera start
+wait 8.5
+reset
+wait 3
+# ============================================================
+# PASS K5: LAV тормозит, высадка, цепь (PATH у земли)
+cmd say PASS K5
+# Короткий маршрут: (-615,239) -> (-597,241) -> (-575,244) = f -25 -> f 15. line телепортирует LAV на старт маршрута вместе с десантом.
+send route clear 25 9
+wait 0.5
+cmd tp @s -615 66 239
+wait 0.5
+send route add 25 9
+wait 0.5
+cmd tp @s -597 66 241
+wait 0.5
+send route add 25 9
+wait 0.5
+cmd tp @s -575 66 244
+wait 0.5
+send route add 25 9
+wait 0.5
+send route speed 25 9
+wait 0.5
+send route line 25 9
+wait 1.5
+# Цель пехоты после высадки: f 20 (х -570, z 238); цепь расходится веером.
+cmd tp @s -600 66 246 facing -570 65 238
+wait 0.5
+send infantry here off
+wait 0.5
+camera clear
+# P1: f 16, r 10, h 1.5, Л104, -3  ->  x -574, z 248, глаза y 66.5
+cmd tp @s -574 64.88 248 166 -3
+wait 0.4
+camera key
+# P2: f 20, r 9, h 1.8, Л149, +0  ->  x -570, z 247, глаза y 66.8
+cmd tp @s -570 65.18 247 121 0
+wait 0.4
+camera key
+# P3: f 24, r 8, h 2.5, Л167, +2  ->  x -566, z 246, глаза y 67.5
+cmd tp @s -566 65.88 246 103 2
+wait 0.4
+camera key
+# хвост пути (+1,5 с хода после последней точки)
+cmd tp @s -560.18 65.88 244.54 103 2
+wait 0.4
+camera key
+camera mode path
+camera speed 4
+camera ramp 1
+# Камера стартует позже «Мотор!»: цель сброшена (взгляд в небо), режим follow без цели не стартует.
+look 0 -90
+camera target
+look 166 -3
+camera mode follow
+# LAV добирается до f 15 за ~7,5 с; камера стартует на T+5,5, движется с T+6,0.
+action
+wait 5.5
+camera mode path
+camera start
+# PEAK 12.5: LAV встаёт вплотную к объективу (корпус закрывает кадр на втором кадрике клипа)
+# Замерить: когда LAV встал. Высадка через 0,6 с после остановки: send crew BLUE out (камера смотрит на LAV).
+wait 2.4
+send crew BLUE out
+# Повторное «Мотор!»: цели пехоты раздаются только по нему, высаженные иначе стоят. Камера уже идёт, не перезапускается.
+wait 0.4
+action
+wait 6.5
+reset
+wait 3
+# Освободить LAV от десанта и убрать машину перед переездом на дорогу.
+cmd execute at @e[tag=lav,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=lav,limit=1]
+wait 1
+send crew BLUE out
+wait 0.6
+cmd kill @e[tag=tr]
+wait 1
+camera stop
+reset
+wait 2
+cmd forceload remove all
+wait 2
+quit

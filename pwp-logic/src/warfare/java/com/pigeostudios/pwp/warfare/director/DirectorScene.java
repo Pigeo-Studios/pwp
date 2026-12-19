@@ -35,6 +35,8 @@ public final class DirectorScene {
     public static final String GUNNER_OFF = "off";
     public static final String GUNNER_POINT = "point";
     public static final String GUNNER_ENEMY = "enemy";
+    /** Навести на точку и молчать: огонь — только командой «огонь сейчас». */
+    public static final String GUNNER_AIM = "aim";
 
     public String name = "";
     public final List<Actor> actors = new ArrayList<>();

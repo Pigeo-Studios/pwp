@@ -23,7 +23,13 @@ import org.slf4j.LoggerFactory;
  * Включается только флагом JVM клиента {@code -Dpwp.director.autotest=<файл>}; стартует, когда игрок в мире.
  * Строки сценария (# — комментарий): {@code wait <с>}, {@code cmd <команда без />}, {@code look <yaw> <pitch>},
  * {@code send <kit|loadout|crew|route|gunner|infantry|strike|take|scene|env> <аргументы>}, {@code action},
- * {@code reset}, {@code camera <key|clear|mode|target|start|stop|speed|ramp|radius|orbit|behind> [число/режим]},
+ * {@code send gunner <off|point|aim|enemy|fire>} ({@code fire} — один выстрел сейчас, как только ствол наведён),
+ * {@code send drone <key|undo|clear|pick|fly [км/ч]|stop>} (полёт дрона по точкам и подрыв в конце),
+ * {@code send fob <build|rally|finish> [blue|red]} (ФОБ или ралли под прицелом сразу целыми, достроить постройку),
+ * {@code reset}, {@code camera <key|clear|mode|target|start|stop|speed|ramp|radius|height|orbit|behind> [число/режим]},
+ * режимы камеры {@code path|orbit|follow|shell|watch|pov}; настройки «за снарядом» — {@code camera shell<параметр> N}
+ * ({@link DirectorShellCamera#set}: behind, up, side, lead, radius, pick, hold, back, rise, smooth, blend, drift, roll,
+ * bullets),
  * {@code screen <0..4>}, {@code close}, {@code team <BLUE|RED|AUTO>}, {@code shot <имя>}, {@code burst <имя> <кадров> <каждые N тиков>},
  * {@code quit}. Кадры — в {@code screenshots/director/}. Действия идут теми же пакетами, что у экрана: права
  * проверяет сервер.
@@ -121,6 +127,13 @@ public final class DirectorAutoTest {
         }
     }
 
+    /** {@code send fob build|rally|finish [blue|red]}: действие маршрута fob/rally/finish (+ b/r — команда). */
+    private static String fob(String[] a) {
+        String what = a[2].equals("build") ? "fob" : a[2];
+        if (what.equals("finish") || a.length < 4) return what;
+        return what + (a[3].equalsIgnoreCase("red") ? "r" : "b");
+    }
+
     private static Object packet(String[] a) {
         String p = a[1];
         return switch (p) {
@@ -130,6 +143,9 @@ public final class DirectorAutoTest {
             case "route" -> new DirectorPackets.Route(
                     a[2], a.length > 3 ? Integer.parseInt(a[3]) : 0, a.length > 4 ? Integer.parseInt(a[4]) : 0);
             case "gunner" -> new DirectorPackets.Gunner(a[2]);
+                // маршрут дрона идёт пакетом маршрута: действие с приставкой d, скорость — км/ч
+            case "drone" -> new DirectorPackets.Route("d" + a[2], a.length > 3 ? Integer.parseInt(a[3]) : 60, 14);
+            case "fob" -> new DirectorPackets.Route(fob(a), 60, 14);
             case "infantry" -> new DirectorPackets.Infantry(a[2], a.length > 3 ? a[3] : "");
             case "strike" -> new DirectorPackets.Strike(Boolean.parseBoolean(a[2]), Integer.parseInt(a[3]));
             case "take" -> new DirectorPackets.Take(a[2]);
@@ -160,7 +176,12 @@ public final class DirectorAutoTest {
             case "radius" -> DirectorCamera.radius = Integer.parseInt(a[2]);
             case "orbit" -> DirectorCamera.orbitSpeed = Integer.parseInt(a[2]);
             case "behind" -> DirectorCamera.behind = Integer.parseInt(a[2]);
-            default -> LOG.warn("[DIRECTOR-TEST] camera: неизвестно {}", a[1]);
+            case "height" -> DirectorCamera.height = Integer.parseInt(a[2]);
+            default -> {
+                boolean shell =
+                        a[1].startsWith("shell") && a.length > 2 && DirectorShellCamera.set(a[1].substring(5), a[2]);
+                if (!shell) LOG.warn("[DIRECTOR-TEST] camera: неизвестно {}", a[1]);
+            }
         }
     }
 

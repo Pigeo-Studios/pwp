@@ -1,0 +1,174 @@
+# Д1. Рассвет (К1). Девять синих идут на восток на встающее солнце, лидер впереди.
+# Кадры: К1 (0,00-5,00). Пик: нет. Свет: dawn, второй проход - time set 23500 (взять тот, где солнце над деревней, проверка 20).
+# Стенд: PASS K1a и K1b - два прохода в одном прогоне, между ними reset.
+# Запуск: shoot.ps1 -Scene <имя файла без .txt> -Record. Формат строк - шапка DirectorAutoTest.java.
+# Расчёт координат: ПОЛЕ x = -590 + f, z = 238 + r (вправо = юг +z), yaw = -90 - Л; ДОР x = -676 - r, z = 20 + f, yaw = -Л.
+# Глаза камеры y = 65 + h, не ниже 66,0 (трава и лес сняты /fill в шапке); строки GROUND - ещё ниже; y ног = глаза - 1,62.
+wait 5
+close
+cmd gamemode creative
+team AUTO
+wait 3
+close
+cmd gamemode creative
+# Режиссёр без гравитации: ключ камеры ставится там, куда tp, а не там, куда он упал за 0,4 с. Нет атрибута - ключи на земле (глаза 66,6).
+cmd attribute @s forge:entity_gravity base set 0
+cmd pwpbot remove
+wait 1
+send scene new
+wait 1
+cmd pwpbot add 9 blue
+wait 8
+# Неуязвимость ботов и техники выключена (падения и остовы настоящие).
+send env dawn clear false false
+wait 1
+cmd spreadplayers -590 238 0 1 false @s
+# Чанки на дальнем tp не успевают: ждать >= 9 с (SCOUT).
+wait 14
+# Чистка своих сущностей прошлых дублей (все мои сущности несут тег tr).
+cmd kill @e[tag=tr]
+wait 0.5
+cmd forceload add -500 215 -455 265
+# Лес и трава сняты на всём поле боя x -672..-525, z 214..282: к западу от x -600 хвойный лес (записью Д1), камера шла в кронах.
+cmd forceload add -672 214 -525 282
+wait 6
+cmd fill -672 65 214 -628 78 263 air replace #minecraft:leaves
+cmd fill -672 65 214 -628 78 263 air replace #minecraft:logs
+cmd fill -672 79 214 -628 92 263 air replace #minecraft:leaves
+cmd fill -672 79 214 -628 92 263 air replace #minecraft:logs
+cmd fill -672 65 214 -628 66 263 air replace minecraft:grass
+cmd fill -672 65 214 -628 66 263 air replace minecraft:tall_grass
+cmd fill -672 65 214 -628 66 263 air replace minecraft:fern
+cmd fill -672 65 214 -628 66 263 air replace minecraft:large_fern
+cmd fill -672 65 264 -628 78 282 air replace #minecraft:leaves
+cmd fill -672 65 264 -628 78 282 air replace #minecraft:logs
+cmd fill -672 79 264 -628 92 282 air replace #minecraft:leaves
+cmd fill -672 79 264 -628 92 282 air replace #minecraft:logs
+cmd fill -672 65 264 -628 66 282 air replace minecraft:grass
+cmd fill -672 65 264 -628 66 282 air replace minecraft:tall_grass
+cmd fill -672 65 264 -628 66 282 air replace minecraft:fern
+cmd fill -672 65 264 -628 66 282 air replace minecraft:large_fern
+cmd fill -627 65 214 -583 78 263 air replace #minecraft:leaves
+cmd fill -627 65 214 -583 78 263 air replace #minecraft:logs
+cmd fill -627 79 214 -583 92 263 air replace #minecraft:leaves
+cmd fill -627 79 214 -583 92 263 air replace #minecraft:logs
+cmd fill -627 65 214 -583 66 263 air replace minecraft:grass
+cmd fill -627 65 214 -583 66 263 air replace minecraft:tall_grass
+cmd fill -627 65 214 -583 66 263 air replace minecraft:fern
+cmd fill -627 65 214 -583 66 263 air replace minecraft:large_fern
+cmd fill -627 65 264 -583 78 282 air replace #minecraft:leaves
+cmd fill -627 65 264 -583 78 282 air replace #minecraft:logs
+cmd fill -627 79 264 -583 92 282 air replace #minecraft:leaves
+cmd fill -627 79 264 -583 92 282 air replace #minecraft:logs
+cmd fill -627 65 264 -583 66 282 air replace minecraft:grass
+cmd fill -627 65 264 -583 66 282 air replace minecraft:tall_grass
+cmd fill -627 65 264 -583 66 282 air replace minecraft:fern
+cmd fill -627 65 264 -583 66 282 air replace minecraft:large_fern
+cmd fill -582 65 214 -538 78 263 air replace #minecraft:leaves
+cmd fill -582 65 214 -538 78 263 air replace #minecraft:logs
+cmd fill -582 79 214 -538 92 263 air replace #minecraft:leaves
+cmd fill -582 79 214 -538 92 263 air replace #minecraft:logs
+cmd fill -582 65 214 -538 66 263 air replace minecraft:grass
+cmd fill -582 65 214 -538 66 263 air replace minecraft:tall_grass
+cmd fill -582 65 214 -538 66 263 air replace minecraft:fern
+cmd fill -582 65 214 -538 66 263 air replace minecraft:large_fern
+cmd fill -582 65 264 -538 78 282 air replace #minecraft:leaves
+cmd fill -582 65 264 -538 78 282 air replace #minecraft:logs
+cmd fill -582 79 264 -538 92 282 air replace #minecraft:leaves
+cmd fill -582 79 264 -538 92 282 air replace #minecraft:logs
+cmd fill -582 65 264 -538 66 282 air replace minecraft:grass
+cmd fill -582 65 264 -538 66 282 air replace minecraft:tall_grass
+cmd fill -582 65 264 -538 66 282 air replace minecraft:fern
+cmd fill -582 65 264 -538 66 282 air replace minecraft:large_fern
+cmd fill -537 65 214 -525 78 263 air replace #minecraft:leaves
+cmd fill -537 65 214 -525 78 263 air replace #minecraft:logs
+cmd fill -537 79 214 -525 92 263 air replace #minecraft:leaves
+cmd fill -537 79 214 -525 92 263 air replace #minecraft:logs
+cmd fill -537 65 214 -525 66 263 air replace minecraft:grass
+cmd fill -537 65 214 -525 66 263 air replace minecraft:tall_grass
+cmd fill -537 65 214 -525 66 263 air replace minecraft:fern
+cmd fill -537 65 214 -525 66 263 air replace minecraft:large_fern
+cmd fill -537 65 264 -525 78 282 air replace #minecraft:leaves
+cmd fill -537 65 264 -525 78 282 air replace #minecraft:logs
+cmd fill -537 79 264 -525 92 282 air replace #minecraft:leaves
+cmd fill -537 79 264 -525 92 282 air replace #minecraft:logs
+cmd fill -537 65 264 -525 66 282 air replace minecraft:grass
+cmd fill -537 65 264 -525 66 282 air replace minecraft:tall_grass
+cmd fill -537 65 264 -525 66 282 air replace minecraft:fern
+cmd fill -537 65 264 -525 66 282 air replace minecraft:large_fern
+# Остатки старых проверок (hub_block/rally из caps): зелёные голограммы ФОБа в поле.
+cmd fill -606 65 246 -592 74 254 air
+cmd fill -580 65 220 -566 74 228 air
+cmd fill -640 65 230 -628 74 246 air
+wait 2
+# Цепь: лидер BOT_01 на f -38, остальные назад каждые 3 блока до f -62, r 0, лицом на восток.
+cmd tp BOT_01 -627.5 66 238.5 -90 0
+cmd tp BOT_02 -630.5 66 238.5 -90 0
+cmd tp BOT_03 -633.5 66 238.5 -90 0
+cmd tp BOT_04 -636.5 66 238.5 -90 0
+cmd tp BOT_05 -639.5 66 238.5 -90 0
+cmd tp BOT_06 -642.5 66 238.5 -90 0
+cmd tp BOT_07 -645.5 66 238.5 -90 0
+cmd tp BOT_08 -648.5 66 238.5 -90 0
+cmd tp BOT_09 -651.5 66 238.5 -90 0
+send kit BOT:BOT_01 Officer
+send kit BOT:BOT_02 Medic
+send kit BOT:BOT_03 LMG
+send kit BOT:BOT_04 Rifleman
+send kit BOT:BOT_05 Assault
+send kit BOT:BOT_06 Grenadier
+send kit BOT:BOT_07 LAT
+send kit BOT:BOT_08 Rifleman
+send kit BOT:BOT_09 Marksman
+# Цель бега: f 0 (точка под прицелом, взгляд с запада по земле).
+cmd tp @s -668 66 238 facing -590 65 238
+wait 0.5
+send infantry here off
+wait 0.5
+send take remember
+wait 1
+cmd time set 23500
+wait 1
+# ============================================================
+# PASS K1: К1: камера обгоняет цепочку справа и поднимается на город (PATH)
+cmd say PASS K1
+# PEAK -: пика нет; бойцы бегут с первого кадрика, за деревней три вспышки (TNT f 110-130)
+# Дрон разведки над деревней за 5 с до «Мотор!» (летает 30 с).
+cmd pwpwarfare strike uav -540 238
+wait 5
+# Старт низко в 3 блоках за спиной последнего бойца (f -62); обгон справа в 4 блоках вдоль строя на 8 б/с; мимо лидера (f -38); в конце crane до h 11 с поворотом на деревню.
+camera clear
+# P1: f -66, r 4, h 2, Л5, -3  ->  x -656, z 242, глаза y 67
+cmd tp @s -656 65.38 242 -95 -3
+wait 0.4
+camera key
+# P2: f -52, r 4, h 2, Л55, +0  ->  x -642, z 242, глаза y 67
+cmd tp @s -642 65.38 242 -145 0
+wait 0.4
+camera key
+# P3: f -38, r 4, h 3, Л75, +2  ->  x -628, z 242, глаза y 68
+cmd tp @s -628 66.38 242 -165 2
+wait 0.4
+camera key
+# P4: f -22, r 8, h 11, Л5, +14  ->  x -612, z 246, глаза y 76
+cmd tp @s -612 74.38 246 -95 14
+wait 0.4
+camera key
+camera mode path
+camera speed 8
+camera ramp 1
+action
+wait 2
+cmd execute positioned -480 0 232 positioned over world_surface run summon minecraft:tnt ~ ~ ~ {Fuse:2}
+wait 1.5
+cmd execute positioned -470 0 246 positioned over world_surface run summon minecraft:tnt ~ ~ ~ {Fuse:2}
+wait 1.5
+cmd execute positioned -460 0 238 positioned over world_surface run summon minecraft:tnt ~ ~ ~ {Fuse:2}
+# Путь камеры ~7 с.
+wait 5
+reset
+wait 3
+camera stop
+cmd forceload remove all
+wait 2
+quit
